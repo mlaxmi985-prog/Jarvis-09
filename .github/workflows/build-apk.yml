@@ -27,7 +27,7 @@ jobs:
             .panel.active { display: block; }
             input, textarea, button { width: 100%; margin-top: 8px; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #0d0d0d; color: #fff; font-size: 14px; }
             button { background: #ff6600; color: #000; font-weight: bold; border: none; }
-            #chatBox { height: 260px; overflow-y: auto; background: #0a0a0a; padding: 10px; border-radius: 8px; border: 1px solid #222; font-size: 14px; }
+            #chatBox { height: 260px; overflow-y: auto; background: #0a0a0a; padding: 10px; border-radius: 8px; border: 1px solid #222; font-size: 14px; white-space: pre-wrap; }
             .msg { margin-bottom: 8px; padding: 8px; border-radius: 6px; }
             .user { background: #262626; text-align: right; color: #ff9933; }
             .bot { background: #1a120b; border-left: 3px solid #ff6600; }
@@ -45,10 +45,10 @@ jobs:
             </div>
 
             <div id="chat" class="panel active">
-              <div id="chatBox"><div class="msg bot">JARVIS OS Online. Offline mode ready!</div></div>
+              <div id="chatBox"><div class="msg bot">JARVIS OS Online. Live AI Ready!</div></div>
               <input id="chatInput" placeholder="Command ya sawal likho...">
               <button onclick="sendMsg()">Send</button>
-              <input id="apiKey" type="password" placeholder="Optional: Gemini API Key (Live AI ke liye)">
+              <input id="apiKey" type="password" placeholder="Gemini API Key" oninput="localStorage.setItem('jarvis_key', this.value.trim())">
             </div>
 
             <div id="tasks" class="panel">
@@ -67,6 +67,9 @@ jobs:
             </div>
 
             <script>
+              const DEFAULT_KEY = 'AQ.Ab8RN6LhzxGcFBhKc3eWH1y3BpUMvkkRWlLCtIYz2ss9FYUh2g';
+              document.getElementById('apiKey').value = localStorage.getItem('jarvis_key') || DEFAULT_KEY;
+
               function showTab(id, el) {
                 document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
                 document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -77,7 +80,7 @@ jobs:
               async function sendMsg() {
                 const inp = document.getElementById('chatInput');
                 const box = document.getElementById('chatBox');
-                const key = document.getElementById('apiKey').value.trim();
+                const key = document.getElementById('apiKey').value.trim() || DEFAULT_KEY;
                 const txt = inp.value.trim();
                 if (!txt) return;
                 box.innerHTML += `<div class="msg user">${txt}</div>`;
@@ -86,19 +89,22 @@ jobs:
 
                 if (key) {
                   try {
-                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
-                      method: 'POST', headers: {'Content-Type': 'application/json'},
+                    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': key
+                      },
                       body: JSON.stringify({ contents: [{ parts: [{ text: txt }] }] })
                     });
                     const data = await res.json();
-                    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "API error. Key check karo.";
+                    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Error: " + (data?.error?.message || "Key check karo."));
                     box.innerHTML += `<div class="msg bot">${reply}</div>`;
                   } catch (e) {
-                    box.innerHTML += `<div class="msg bot">Internet ya API key error.</div>`;
+                    box.innerHTML += `<div class="msg bot">Network error: ${e.message}</div>`;
                   }
                 } else {
-                  let reply = "Offline Mode: Time " + new Date().toLocaleTimeString() + ". Live AI ke liye niche Gemini API Key daalo.";
-                  if (txt.toLowerCase().includes('hi') || txt.toLowerCase().includes('hello')) reply = "Hello Boss! JARVIS Offline System active hai.";
+                  let reply = "Offline Mode: Time " + new Date().toLocaleTimeString();
                   box.innerHTML += `<div class="msg bot">${reply}</div>`;
                 }
                 box.scrollTop = box.scrollHeight;
@@ -176,4 +182,3 @@ jobs:
         with:
           name: PROJECT-JARVIS-LIVE-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
