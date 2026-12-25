@@ -67,7 +67,8 @@ jobs:
             </div>
 
             <script>
-              const DEFAULT_KEY = 'AQ.Ab8RN6LhzxGcFBhKc3eWH1y3BpUMvkkRWlLCtIYz2ss9FYUh2g';
+           const DEFAULT_KEY = '';
+
               document.getElementById('apiKey').value = localStorage.getItem('jarvis_key') || DEFAULT_KEY;
 
               function showTab(id, el) {
@@ -87,7 +88,8 @@ jobs:
                 inp.value = '';
                 box.scrollTop = box.scrollHeight;
 
-                if (key) {
+                const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+
                   try {
                     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
                       method: 'POST',
