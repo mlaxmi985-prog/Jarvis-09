@@ -5,7 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: 7z x -y archiveNew.7z
+      - run: |
+          7z x -y archiveNew.7z
+          echo 'dependencies { implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")) }' >> app/build.gradle
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -18,3 +20,4 @@ jobs:
         with:
           name: PROJECT-JARVIS-LIVE-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
