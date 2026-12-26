@@ -41,6 +41,8 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uResolutionLoc = -1
     private var uAudioAmpLoc = -1
     private var uStateLoc = -1
+    private var uMoodColorLoc = -1
+    private var uDayFactorLoc = -1
 
     private var widthPx = 1f
     private var heightPx = 1f
@@ -51,6 +53,12 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     @Volatile
     var visualState: OrbVisualState = OrbVisualState.IDLE
+
+    @Volatile
+    var targetMoodRgb: FloatArray = floatArrayOf(0f, 0.90f, 1f)
+
+    @Volatile
+    var dayWeatherFactor: Float = 0.45f
 
     private var smoothedAmp: Float = 0f
 
@@ -68,6 +76,8 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uResolutionLoc = GLES30.glGetUniformLocation(programId, "uResolution")
         uAudioAmpLoc = GLES30.glGetUniformLocation(programId, "uAudioAmp")
         uStateLoc = GLES30.glGetUniformLocation(programId, "uState")
+        uMoodColorLoc = GLES30.glGetUniformLocation(programId, "uMoodColor")
+        uDayFactorLoc = GLES30.glGetUniformLocation(programId, "uDayFactor")
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -80,7 +90,6 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (programId == 0) return
 
-        // Smooth interpolation for fluid 60 FPS plasma wave transitions
         val activeTarget = when (visualState) {
             OrbVisualState.SPEAKING -> maxOf(targetAudioAmp, 0.45f)
             OrbVisualState.LISTENING -> maxOf(targetAudioAmp, 0.15f)
@@ -94,6 +103,13 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glUniform2f(uResolutionLoc, widthPx, heightPx)
         GLES30.glUniform1f(uAudioAmpLoc, smoothedAmp)
         GLES30.glUniform1f(uStateLoc, visualState.shaderValue)
+        if (uMoodColorLoc >= 0) {
+            val rgb = targetMoodRgb
+            GLES30.glUniform3f(uMoodColorLoc, rgb[0], rgb[1], rgb[2])
+        }
+        if (uDayFactorLoc >= 0) {
+            GLES30.glUniform1f(uDayFactorLoc, dayWeatherFactor)
+        }
 
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, vertexBuffer)

@@ -10,9 +10,15 @@ import androidx.security.crypto.MasterKey
 import com.jarvis.mobile.model.ApiAndPersonaConfig
 import com.jarvis.mobile.model.CallLogEntry
 import com.jarvis.mobile.model.ChatEntry
+import com.jarvis.mobile.model.CustomSkillEntry
+import com.jarvis.mobile.model.CyberProgressEntry
 import com.jarvis.mobile.model.DocumentRecord
 import com.jarvis.mobile.model.MemoryFact
+import com.jarvis.mobile.model.MoodLogEntry
 import com.jarvis.mobile.model.SecurityEvent
+import com.jarvis.mobile.model.UpiLedgerEntry
+import com.jarvis.mobile.model.VaultNoteEntry
+import com.jarvis.mobile.model.VideoStudioProject
 import com.jarvis.mobile.model.VipContact
 import com.jarvis.mobile.model.VoiceMacro
 import org.json.JSONArray
@@ -128,6 +134,77 @@ class JarvisDatabase(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS mood_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mood TEXT NOT NULL,
+                confidence_score INTEGER NOT NULL,
+                note TEXT NOT NULL,
+                timestamp_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS custom_skills (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                trigger_phrase TEXT NOT NULL UNIQUE,
+                actions_json TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                usage_count INTEGER NOT NULL DEFAULT 0,
+                timestamp_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS vault_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category TEXT NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                tags TEXT NOT NULL,
+                timestamp_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS upi_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                amount REAL NOT NULL,
+                merchant TEXT NOT NULL,
+                category TEXT NOT NULL,
+                raw_sms TEXT NOT NULL,
+                timestamp_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS cyber_progress (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                challenge_id TEXT NOT NULL UNIQUE,
+                rank_title TEXT NOT NULL,
+                xp INTEGER NOT NULL,
+                solved_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS video_projects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                script_json TEXT NOT NULL,
+                mp4_path TEXT NOT NULL,
+                timestamp_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
         seedDefaults(db)
     }
 
@@ -166,6 +243,9 @@ class JarvisDatabase(context: Context) :
                 userName = o.optString("userName", "Boss"),
                 brainMode = o.optString("brainMode", "auto"),
                 expertMode = o.optString("expertMode", "tutor"),
+                osMode = o.optString("osMode", "os_core"),
+                activeProtocol = o.optString("activeProtocol", "normal"),
+                voiceAccent = o.optString("voiceAccent", "hi-IN"),
                 onlineProvider = o.optString("onlineProvider", "gemini"),
                 fastApiServerUrl = o.optString("fastApiServerUrl", "http://127.0.0.1:8000"),
                 geminiApiKey = o.optString("geminiApiKey", ""),
@@ -185,6 +265,9 @@ class JarvisDatabase(context: Context) :
                 bargeInEnabled = o.optBoolean("bargeInEnabled", true),
                 biometricLockEnabled = o.optBoolean("biometricLockEnabled", false),
                 biometricThreshold = o.optDouble("biometricThreshold", 0.42).toFloat(),
+                decoyGuestMode = o.optBoolean("decoyGuestMode", false),
+                deskHudMode = o.optBoolean("deskHudMode", false),
+                liveSubtitleOverlay = o.optBoolean("liveSubtitleOverlay", false),
                 autoAttendCalls = o.optBoolean("autoAttendCalls", false),
                 whatsAppAutoPilot = o.optBoolean("whatsAppAutoPilot", false),
                 phishingGuardEnabled = o.optBoolean("phishingGuardEnabled", true),
@@ -193,6 +276,8 @@ class JarvisDatabase(context: Context) :
                 proactiveLowBatteryPct = o.optInt("proactiveLowBatteryPct", 18),
                 pcBridgeWsUrl = o.optString("pcBridgeWsUrl", "ws://192.168.1.100:8765"),
                 streamlitUrl = o.optString("streamlitUrl", "http://192.168.1.100:8501"),
+                smartHomeBridgeUrl = o.optString("smartHomeBridgeUrl", ""),
+                geofenceHomeSsid = o.optString("geofenceHomeSsid", ""),
                 dailyRoutineSummary = o.optString("dailyRoutineSummary", "")
             )
         }.getOrDefault(ApiAndPersonaConfig())
@@ -203,6 +288,9 @@ class JarvisDatabase(context: Context) :
             put("userName", cfg.userName)
             put("brainMode", cfg.brainMode)
             put("expertMode", cfg.expertMode)
+            put("osMode", cfg.osMode)
+            put("activeProtocol", cfg.activeProtocol)
+            put("voiceAccent", cfg.voiceAccent)
             put("onlineProvider", cfg.onlineProvider)
             put("fastApiServerUrl", cfg.fastApiServerUrl)
             put("geminiApiKey", cfg.geminiApiKey)
@@ -222,6 +310,9 @@ class JarvisDatabase(context: Context) :
             put("bargeInEnabled", cfg.bargeInEnabled)
             put("biometricLockEnabled", cfg.biometricLockEnabled)
             put("biometricThreshold", cfg.biometricThreshold.toDouble())
+            put("decoyGuestMode", cfg.decoyGuestMode)
+            put("deskHudMode", cfg.deskHudMode)
+            put("liveSubtitleOverlay", cfg.liveSubtitleOverlay)
             put("autoAttendCalls", cfg.autoAttendCalls)
             put("whatsAppAutoPilot", cfg.whatsAppAutoPilot)
             put("phishingGuardEnabled", cfg.phishingGuardEnabled)
@@ -230,6 +321,8 @@ class JarvisDatabase(context: Context) :
             put("proactiveLowBatteryPct", cfg.proactiveLowBatteryPct)
             put("pcBridgeWsUrl", cfg.pcBridgeWsUrl)
             put("streamlitUrl", cfg.streamlitUrl)
+            put("smartHomeBridgeUrl", cfg.smartHomeBridgeUrl)
+            put("geofenceHomeSsid", cfg.geofenceHomeSsid)
             put("dailyRoutineSummary", cfg.dailyRoutineSummary)
         }
         securePrefs.edit().putString(KEY_CONFIG_JSON, o.toString()).apply()
@@ -684,9 +777,170 @@ class JarvisDatabase(context: Context) :
         return imported
     }
 
+    // --- Omega-Prime Tables: Moods, Custom Skills, Second Brain Notes, UPI Ledger, CyberLab, Video Studio ---
+
+    fun addMoodLog(mood: String, confidence: Int, note: String): Long {
+        val cv = ContentValues().apply {
+            put("mood", mood)
+            put("confidence_score", confidence)
+            put("note", note.take(160))
+            put("timestamp_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("mood_logs", null, cv)
+    }
+
+    fun listMoodLogs(limit: Int = 20): List<MoodLogEntry> {
+        val out = mutableListOf<MoodLogEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, mood, confidence_score, note, timestamp_ms FROM mood_logs ORDER BY timestamp_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(MoodLogEntry(it.getLong(0), it.getString(1), it.getInt(2), it.getString(3), it.getLong(4)))
+            }
+        }
+        return out
+    }
+
+    fun upsertCustomSkill(triggerPhrase: String, actionsJson: String): Long {
+        val cv = ContentValues().apply {
+            put("trigger_phrase", triggerPhrase.trim().lowercase())
+            put("actions_json", actionsJson)
+            put("enabled", 1)
+            put("usage_count", 0)
+            put("timestamp_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict("custom_skills", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listCustomSkills(): List<CustomSkillEntry> {
+        val out = mutableListOf<CustomSkillEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, trigger_phrase, actions_json, enabled, usage_count, timestamp_ms FROM custom_skills ORDER BY usage_count DESC, timestamp_ms DESC",
+            null
+        ).use {
+            while (it.moveToNext()) {
+                out.add(CustomSkillEntry(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3) == 1, it.getInt(4), it.getLong(5)))
+            }
+        }
+        return out
+    }
+
+    fun incrementSkillUsage(id: Long) {
+        writableDatabase.execSQL("UPDATE custom_skills SET usage_count = usage_count + 1 WHERE id = ?", arrayOf(id.toString()))
+    }
+
+    fun deleteCustomSkill(id: Long): Int =
+        writableDatabase.delete("custom_skills", "id=?", arrayOf(id.toString()))
+
+    fun addVaultNote(category: String, title: String, content: String, tags: String = ""): Long {
+        val cv = ContentValues().apply {
+            put("category", category.trim().lowercase())
+            put("title", title.trim())
+            put("content", content.trim())
+            put("tags", tags.trim())
+            put("timestamp_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("vault_notes", null, cv)
+    }
+
+    fun listVaultNotes(limit: Int = 80): List<VaultNoteEntry> {
+        val out = mutableListOf<VaultNoteEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, category, title, content, tags, timestamp_ms FROM vault_notes ORDER BY timestamp_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(VaultNoteEntry(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5)))
+            }
+        }
+        return out
+    }
+
+    fun deleteVaultNote(id: Long): Int =
+        writableDatabase.delete("vault_notes", "id=?", arrayOf(id.toString()))
+
+    fun addUpiTransaction(kind: String, amount: Double, merchant: String, category: String, rawSms: String): Long {
+        val cv = ContentValues().apply {
+            put("kind", kind)
+            put("amount", amount)
+            put("merchant", merchant)
+            put("category", category)
+            put("raw_sms", rawSms)
+            put("timestamp_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("upi_ledger", null, cv)
+    }
+
+    fun listUpiTransactions(limit: Int = 40): List<UpiLedgerEntry> {
+        val out = mutableListOf<UpiLedgerEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, kind, amount, merchant, category, raw_sms, timestamp_ms FROM upi_ledger ORDER BY timestamp_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(UpiLedgerEntry(it.getLong(0), it.getString(1), it.getDouble(2), it.getString(3), it.getString(4), it.getString(5), it.getLong(6)))
+            }
+        }
+        return out
+    }
+
+    fun recordCyberChallenge(challengeId: String, rankTitle: String, xp: Int): Long {
+        val cv = ContentValues().apply {
+            put("challenge_id", challengeId)
+            put("rank_title", rankTitle)
+            put("xp", xp)
+            put("solved_at_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict("cyber_progress", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listCyberProgress(): List<CyberProgressEntry> {
+        val out = mutableListOf<CyberProgressEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, challenge_id, rank_title, xp, solved_at_ms FROM cyber_progress ORDER BY solved_at_ms DESC",
+            null
+        ).use {
+            while (it.moveToNext()) {
+                out.add(CyberProgressEntry(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4)))
+            }
+        }
+        return out
+    }
+
+    fun getTotalCyberXp(): Int {
+        readableDatabase.rawQuery("SELECT COALESCE(SUM(xp), 0) FROM cyber_progress", null).use {
+            return if (it.moveToFirst()) it.getInt(0) else 0
+        }
+    }
+
+    fun addVideoProject(title: String, topic: String, scriptJson: String, mp4Path: String): Long {
+        val cv = ContentValues().apply {
+            put("title", title)
+            put("topic", topic)
+            put("script_json", scriptJson)
+            put("mp4_path", mp4Path)
+            put("timestamp_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("video_projects", null, cv)
+    }
+
+    fun listVideoProjects(limit: Int = 20): List<VideoStudioProject> {
+        val out = mutableListOf<VideoStudioProject>()
+        readableDatabase.rawQuery(
+            "SELECT id, title, topic, script_json, mp4_path, timestamp_ms FROM video_projects ORDER BY timestamp_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(VideoStudioProject(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5)))
+            }
+        }
+        return out
+    }
+
     companion object {
         private const val DB_NAME = "jarvis_vault.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val KEY_CONFIG_JSON = "api_persona_config_v2"
         private const val KEY_VOICE_EMBEDDING = "owner_voice_embedding_v1"
         private const val KEY_VOICE_SAMPLE_PATH = "owner_voice_sample_path"

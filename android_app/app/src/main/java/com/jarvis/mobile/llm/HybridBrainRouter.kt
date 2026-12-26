@@ -29,6 +29,7 @@ class HybridBrainRouter(
         userPrompt: String,
         overrideMode: BrainMode? = null,
         multiAgent: Boolean = false,
+        moodHint: String = "",
         onProgress: (String) -> Unit = {},
         onToken: (String) -> Unit = {}
     ): BrainResponse = withContext(Dispatchers.IO) {
@@ -56,7 +57,9 @@ class HybridBrainRouter(
             memoryContext = memoryContext,
             documentContext = docContext,
             webContext = webContext,
-            routineSummary = cfg.dailyRoutineSummary
+            routineSummary = cfg.dailyRoutineSummary,
+            voiceAccent = cfg.voiceAccent,
+            moodHint = moodHint
         )
 
         val useCloudFirst = when (brainMode) {

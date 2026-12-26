@@ -2,19 +2,25 @@ package com.jarvis.mobile.bridge
 
 import android.webkit.JavascriptInterface
 import com.jarvis.mobile.MainActivity
+import com.jarvis.mobile.agents.CustomSkillEngine
+import com.jarvis.mobile.agents.OsMode
 import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.MacroEngine
 import com.jarvis.mobile.automation.PhishingGuard
 import com.jarvis.mobile.core.JarvisRuntime
+import com.jarvis.mobile.core.SecondBrainFts
+import com.jarvis.mobile.cyberlab.DefensiveCryptoAudit
+import com.jarvis.mobile.cyberlab.LocalOwaspSandboxServer
 import com.jarvis.mobile.model.BrainMode
 import com.jarvis.mobile.nativecore.JarvisNativeEngine
+import com.jarvis.mobile.videostudio.JarvisVideoStudioEngine
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Typed JSON bridge exposed as window.JarvisBridge inside the embedded AI OS Suite WebView.
+ * Typed JSON bridge exposed as window.JarvisBridge inside the embedded Omega-Prime Suite WebView.
  */
 class JarvisWebBridge(
     private val activity: MainActivity,
@@ -22,14 +28,10 @@ class JarvisWebBridge(
 ) {
 
     @JavascriptInterface
-    fun openStreamlitUrl(url: String) {
-        activity.openExternalStreamlit(url)
-    }
+    fun openStreamlitUrl(url: String) = activity.openExternalStreamlit(url)
 
     @JavascriptInterface
-    fun openOfflineCompanion() {
-        activity.openOfflineUi()
-    }
+    fun openOfflineCompanion() = activity.openOfflineUi()
 
     @JavascriptInterface
     fun getFullStateJson(): String {
@@ -37,12 +39,17 @@ class JarvisWebBridge(
         val health = runtime.deviceController.getDeviceHealth()
         val nativeTel = JarvisNativeEngine.readTelemetry()
         val perms = activity.collectPermissionStatesJson()
+        val radar = runCatching { runtime.radarEngine.getHardwareRadarJson() }.getOrDefault(JSONObject())
+        val decoy = cfg.decoyGuestMode
 
         val root = JSONObject()
         root.put("config", JSONObject().apply {
-            put("userName", cfg.userName)
+            put("userName", if (decoy) "Guest" else cfg.userName)
             put("brainMode", cfg.brainMode)
             put("expertMode", cfg.expertMode)
+            put("osMode", cfg.osMode)
+            put("activeProtocol", cfg.activeProtocol)
+            put("voiceAccent", cfg.voiceAccent)
             put("onlineProvider", cfg.onlineProvider)
             put("fastApiServerUrl", cfg.fastApiServerUrl)
             put("geminiApiKey", cfg.geminiApiKey)
@@ -62,6 +69,9 @@ class JarvisWebBridge(
             put("bargeInEnabled", cfg.bargeInEnabled)
             put("biometricLockEnabled", cfg.biometricLockEnabled)
             put("biometricThreshold", cfg.biometricThreshold.toDouble())
+            put("decoyGuestMode", cfg.decoyGuestMode)
+            put("deskHudMode", cfg.deskHudMode)
+            put("liveSubtitleOverlay", cfg.liveSubtitleOverlay)
             put("autoAttendCalls", cfg.autoAttendCalls)
             put("whatsAppAutoPilot", cfg.whatsAppAutoPilot)
             put("phishingGuardEnabled", cfg.phishingGuardEnabled)
@@ -70,11 +80,14 @@ class JarvisWebBridge(
             put("proactiveLowBatteryPct", cfg.proactiveLowBatteryPct)
             put("pcBridgeWsUrl", cfg.pcBridgeWsUrl)
             put("streamlitUrl", cfg.streamlitUrl)
-            put("dailyRoutineSummary", cfg.dailyRoutineSummary)
+            put("smartHomeBridgeUrl", cfg.smartHomeBridgeUrl)
+            put("geofenceHomeSsid", cfg.geofenceHomeSsid)
+            put("dailyRoutineSummary", if (decoy) "" else cfg.dailyRoutineSummary)
         })
 
         root.put("engines", JSONObject().apply {
             put("isOnline", runtime.cloudAi.isOnline())
+            put("networkLabel", runtime.cloudAi.getNetworkStatusLabel())
             put("hasCloudKey", runtime.cloudAi.hasConfiguredKey(cfg))
             put("hasBundledGguf", runtime.localLlm.hasBundledModelAsset())
             put("llmLoaded", runtime.localLlm.isModelLoaded)
@@ -90,6 +103,10 @@ class JarvisWebBridge(
             put("voiceSampleSaved", runtime.db.getVoiceSamplePath()?.let { File(it).exists() } ?: false)
             put("pcBridgeConnected", runtime.pcBridge.isConnected)
             put("nativeCppActive", nativeTel.nativeLoaded)
+            put("owaspLabRunning", runtime.owaspLab.isRunning)
+            put("survivalBeaconActive", runtime.survivalEngine.isBeaconActive)
+            put("moodLabel", runtime.latestEmotion.mood.labelHi)
+            put("moodHex", runtime.latestEmotion.mood.orbHex)
         })
 
         root.put("health", JSONObject().apply {
@@ -103,32 +120,29 @@ class JarvisWebBridge(
             put("latestOcr", runtime.latestVisionOcr)
             put("latestLabels", runtime.latestVisionLabels)
             put("latestCallSummary", runtime.activeCallTakeoverSummary)
+            put("batteryTempC", radar.optDouble("batteryTempC", 30.0))
+            put("compassDeg", radar.optInt("compassDeg", 0))
+            put("compassCardinal", radar.optString("compassCardinal", "N"))
+            put("currentMa", radar.optInt("currentMa", 0))
         })
 
         root.put("permissions", perms)
 
         val memArr = JSONArray()
-        runtime.db.listMemories(limit = 50).forEach { m ->
-            memArr.put(JSONObject().apply {
-                put("id", m.id)
-                put("category", m.category)
-                put("key", m.factKey)
-                put("value", m.factValue)
-                put("source", m.source)
-                put("ts", m.timestampMs)
-            })
+        if (!decoy) {
+            runtime.db.listMemories(limit = 50).forEach { m ->
+                memArr.put(JSONObject().apply {
+                    put("id", m.id); put("category", m.category); put("key", m.factKey); put("value", m.factValue)
+                })
+            }
         }
         root.put("memories", memArr)
 
         val vipArr = JSONArray()
         runtime.db.listVipContacts().forEach { v ->
             vipArr.put(JSONObject().apply {
-                put("id", v.id)
-                put("name", v.name)
-                put("phone", v.phone)
-                put("relationship", v.relationship)
-                put("tone", v.preferredTone)
-                put("notifyUrgent", v.notifyUrgent)
+                put("id", v.id); put("name", v.name); put("phone", v.phone)
+                put("relationship", v.relationship); put("tone", v.preferredTone); put("notifyUrgent", v.notifyUrgent)
             })
         }
         root.put("vips", vipArr)
@@ -136,26 +150,62 @@ class JarvisWebBridge(
         val macroArr = JSONArray()
         runtime.db.listMacros().forEach { mc ->
             macroArr.put(JSONObject().apply {
-                put("id", mc.id)
-                put("trigger", mc.triggerPhrase)
-                put("description", mc.description)
-                put("actionsJson", mc.actionsJson)
-                put("enabled", mc.enabled)
+                put("id", mc.id); put("trigger", mc.triggerPhrase); put("description", mc.description)
+                put("actionsJson", mc.actionsJson); put("enabled", mc.enabled)
             })
         }
         root.put("macros", macroArr)
 
+        val skillArr = JSONArray()
+        runtime.db.listCustomSkills().forEach { sk ->
+            skillArr.put(JSONObject().apply {
+                put("id", sk.id); put("trigger", sk.triggerPhrase); put("actionsJson", sk.actionsJson)
+                put("usageCount", sk.usageCount)
+            })
+        }
+        root.put("customSkills", skillArr)
+
+        val noteArr = JSONArray()
+        if (!decoy) {
+            runtime.db.listVaultNotes(30).forEach { n ->
+                noteArr.put(JSONObject().apply {
+                    put("id", n.id); put("category", n.category); put("title", n.title); put("content", n.content); put("tags", n.tags)
+                })
+            }
+        }
+        root.put("vaultNotes", noteArr)
+
+        val upiArr = JSONArray()
+        var totalCredit = 0.0
+        var totalDebit = 0.0
+        runtime.db.listUpiTransactions(25).forEach { u ->
+            if (u.kind == "credit") totalCredit += u.amount else totalDebit += u.amount
+            upiArr.put(JSONObject().apply {
+                put("id", u.id); put("kind", u.kind); put("amount", u.amount)
+                put("merchant", u.merchant); put("category", u.category)
+            })
+        }
+        root.put("upiLedger", upiArr)
+        root.put("upiTotals", JSONObject().put("credit", totalCredit).put("debit", totalDebit))
+
+        val totalXp = runtime.db.getTotalCyberXp()
+        root.put("cyberXp", totalXp)
+        root.put("cyberRank", LocalOwaspSandboxServer.computeRankTitle(totalXp))
+
+        val videoArr = JSONArray()
+        runtime.db.listVideoProjects(12).forEach { vp ->
+            videoArr.put(JSONObject().apply {
+                put("id", vp.id); put("title", vp.title); put("topic", vp.topic)
+                put("mp4Path", vp.mp4Path); put("scriptJson", vp.scriptJson)
+            })
+        }
+        root.put("videoProjects", videoArr)
+
         val callsArr = JSONArray()
         runtime.db.listCallLogs(20).forEach { c ->
             callsArr.put(JSONObject().apply {
-                put("id", c.id)
-                put("caller", c.callerName)
-                put("phone", c.phoneNumber)
-                put("relationship", c.relationship)
-                put("action", c.actionTaken)
-                put("summary", c.summary)
-                put("urgent", c.urgent)
-                put("ts", c.timestampMs)
+                put("id", c.id); put("caller", c.callerName); put("phone", c.phoneNumber)
+                put("relationship", c.relationship); put("action", c.actionTaken); put("summary", c.summary); put("urgent", c.urgent)
             })
         }
         root.put("callLogs", callsArr)
@@ -163,11 +213,7 @@ class JarvisWebBridge(
         val secArr = JSONArray()
         runtime.db.listSecurityEvents(25).forEach { s ->
             secArr.put(JSONObject().apply {
-                put("id", s.id)
-                put("type", s.eventType)
-                put("detail", s.detail)
-                put("severity", s.severity)
-                put("ts", s.timestampMs)
+                put("id", s.id); put("type", s.eventType); put("detail", s.detail); put("severity", s.severity)
             })
         }
         root.put("securityLogs", secArr)
@@ -175,23 +221,18 @@ class JarvisWebBridge(
         val docArr = JSONArray()
         runtime.db.listDocuments(15).forEach { d ->
             docArr.put(JSONObject().apply {
-                put("id", d.id)
-                put("title", d.title)
-                put("mime", d.mimeType)
-                put("summary", d.summary)
-                put("chunks", d.chunkCount)
+                put("id", d.id); put("title", d.title); put("mime", d.mimeType); put("summary", d.summary); put("chunks", d.chunkCount)
             })
         }
         root.put("documents", docArr)
 
         val chatArr = JSONArray()
-        runtime.db.listChatHistory(30).forEach { ch ->
-            chatArr.put(JSONObject().apply {
-                put("role", ch.role)
-                put("content", ch.content)
-                put("engine", ch.engine)
-                put("mode", ch.mode)
-            })
+        if (!decoy) {
+            runtime.db.listChatHistory(30).forEach { ch ->
+                chatArr.put(JSONObject().apply {
+                    put("role", ch.role); put("content", ch.content); put("engine", ch.engine); put("mode", ch.mode)
+                })
+            }
         }
         root.put("chats", chatArr)
 
@@ -207,6 +248,9 @@ class JarvisWebBridge(
                 userName = o.optString("userName", prev.userName),
                 brainMode = o.optString("brainMode", prev.brainMode),
                 expertMode = o.optString("expertMode", prev.expertMode),
+                osMode = o.optString("osMode", prev.osMode),
+                activeProtocol = o.optString("activeProtocol", prev.activeProtocol),
+                voiceAccent = o.optString("voiceAccent", prev.voiceAccent),
                 onlineProvider = o.optString("onlineProvider", prev.onlineProvider),
                 fastApiServerUrl = o.optString("fastApiServerUrl", prev.fastApiServerUrl),
                 geminiApiKey = o.optString("geminiApiKey", prev.geminiApiKey),
@@ -226,6 +270,9 @@ class JarvisWebBridge(
                 bargeInEnabled = o.optBoolean("bargeInEnabled", prev.bargeInEnabled),
                 biometricLockEnabled = o.optBoolean("biometricLockEnabled", prev.biometricLockEnabled),
                 biometricThreshold = o.optDouble("biometricThreshold", prev.biometricThreshold.toDouble()).toFloat(),
+                decoyGuestMode = o.optBoolean("decoyGuestMode", prev.decoyGuestMode),
+                deskHudMode = o.optBoolean("deskHudMode", prev.deskHudMode),
+                liveSubtitleOverlay = o.optBoolean("liveSubtitleOverlay", prev.liveSubtitleOverlay),
                 autoAttendCalls = o.optBoolean("autoAttendCalls", prev.autoAttendCalls),
                 whatsAppAutoPilot = o.optBoolean("whatsAppAutoPilot", prev.whatsAppAutoPilot),
                 phishingGuardEnabled = o.optBoolean("phishingGuardEnabled", prev.phishingGuardEnabled),
@@ -233,12 +280,53 @@ class JarvisWebBridge(
                 proactiveLowBatteryPct = o.optInt("proactiveLowBatteryPct", prev.proactiveLowBatteryPct),
                 pcBridgeWsUrl = o.optString("pcBridgeWsUrl", prev.pcBridgeWsUrl),
                 streamlitUrl = o.optString("streamlitUrl", prev.streamlitUrl),
+                smartHomeBridgeUrl = o.optString("smartHomeBridgeUrl", prev.smartHomeBridgeUrl),
+                geofenceHomeSsid = o.optString("geofenceHomeSsid", prev.geofenceHomeSsid),
                 dailyRoutineSummary = o.optString("dailyRoutineSummary", prev.dailyRoutineSummary)
             )
             runtime.db.saveConfig(updated)
-            activity.runOnUiThread { activity.syncNativeContinuousSwitch() }
-            "Saved settings cleanly"
+            activity.runOnUiThread {
+                activity.syncNativeContinuousSwitch()
+                activity.syncOsModeAndDeskHud()
+            }
+            "Settings saved cleanly"
         }.getOrElse { "Settings error: ${it.message}" }
+    }
+
+    @JavascriptInterface
+    fun setOsMode(modeId: String): String {
+        val prev = runtime.db.getConfig()
+        val mode = OsMode.fromId(modeId)
+        val expertMap = when (mode) {
+            OsMode.CODER -> "coding"
+            OsMode.GUARDIAN -> "cybersecurity"
+            OsMode.OS_CORE -> prev.expertMode
+        }
+        runtime.db.saveConfig(prev.copy(osMode = mode.id, expertMode = expertMap))
+        activity.runOnUiThread { activity.syncOsModeAndDeskHud() }
+        runtime.emitUi("state_refresh", "{}")
+        return mode.summaryHi
+    }
+
+    @JavascriptInterface
+    fun activateProtocol(protocol: String): String {
+        val msg = runtime.survivalEngine.applyProtocol(protocol)
+        activity.runOnUiThread { activity.syncOsModeAndDeskHud() }
+        runtime.emitUi("state_refresh", "{}")
+        return msg
+    }
+
+    @JavascriptInterface
+    fun testVoiceAccent(accent: String) {
+        val prev = runtime.db.getConfig()
+        runtime.db.saveConfig(prev.copy(voiceAccent = accent))
+        val phrase = when (accent) {
+            "en-GB" -> "Good day, systems calibrated and standing by at your command."
+            "en-IN" -> "Hello boss, Indian English voice calibration complete and ready."
+            else -> "जी बॉस, असली भारतीय हिंदी आवाज़ बिल्कुल तैयार है। बताइए आज क्या काम करना है?"
+        }
+        runtime.speakHuman(phrase, allowContinuousResume = false)
+        runtime.emitUi("state_refresh", "{}")
     }
 
     @JavascriptInterface
@@ -250,25 +338,28 @@ class JarvisWebBridge(
     }
 
     @JavascriptInterface
+    fun toggleDeskHud(enable: Boolean) {
+        val prev = runtime.db.getConfig()
+        runtime.db.saveConfig(prev.copy(deskHudMode = enable))
+        activity.runOnUiThread { activity.syncOsModeAndDeskHud() }
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
     fun warmupOfflineLlm() {
         runtime.scope.launch {
             runtime.emitUi("brain_progress", JSONObject().put("status", "Initializing offline Qwen GGUF model...").toString())
             val res = runtime.localLlm.ensureBundledModelLoaded { msg ->
                 runtime.emitUi("brain_progress", JSONObject().put("status", msg).toString())
             }
-            val statusMsg = res.fold(
-                onSuccess = { "Offline GGUF Ready: $it" },
-                onFailure = { "Offline GGUF Note: ${it.message}" }
-            )
+            val statusMsg = res.fold(onSuccess = { "Offline GGUF Ready: $it" }, onFailure = { "Offline GGUF Note: ${it.message}" })
             runtime.emitUi("toast", JSONObject().put("message", statusMsg).toString())
             runtime.emitUi("state_refresh", "{}")
         }
     }
 
     @JavascriptInterface
-    fun pickCustomGgufModel() {
-        activity.launchCustomGgufPicker()
-    }
+    fun pickCustomGgufModel() = activity.launchCustomGgufPicker()
 
     @JavascriptInterface
     fun askBrain(prompt: String, modeOverride: String, multiAgent: Boolean, speakReply: Boolean) {
@@ -279,25 +370,26 @@ class JarvisWebBridge(
                 "auto" -> BrainMode.AUTO
                 else -> null
             }
-            runtime.handleCommandOrChat(
-                input = prompt,
-                speakReply = speakReply,
-                fromVoice = false,
-                multiAgent = multiAgent,
-                overrideMode = mode
-            )
+            runtime.handleCommandOrChat(prompt, speakReply, false, multiAgent, mode)
         }
     }
 
     @JavascriptInterface
-    fun stopVoiceAndGeneration() {
-        runtime.stopAllVoiceOutput()
+    fun runCouncilPrompt(question: String) {
+        runtime.scope.launch {
+            val out = runtime.councilEngine.runCouncil(question) { p ->
+                runtime.emitUi("brain_progress", JSONObject().put("status", p).toString())
+            }
+            runtime.emitUi("chat_reply", JSONObject().put("text", out).put("engine", "Council(3-Persona)").toString())
+            runtime.emitUi("state_refresh", "{}")
+        }
     }
 
     @JavascriptInterface
-    fun toggleListening() {
-        activity.ensureMicThenToggleListen()
-    }
+    fun stopVoiceAndGeneration() = runtime.stopAllVoiceOutput()
+
+    @JavascriptInterface
+    fun toggleListening() = activity.ensureMicThenToggleListen()
 
     @JavascriptInterface
     fun clearChat() {
@@ -306,19 +398,13 @@ class JarvisWebBridge(
     }
 
     @JavascriptInterface
-    fun startVoiceSampleRecording() {
-        activity.startMyVoiceSampleRecording()
-    }
+    fun startVoiceSampleRecording() = activity.startMyVoiceSampleRecording()
 
     @JavascriptInterface
-    fun stopVoiceSampleRecording() {
-        runtime.offlineVoice.stopSampleRecording()
-    }
+    fun stopVoiceSampleRecording() = runtime.offlineVoice.stopSampleRecording()
 
     @JavascriptInterface
-    fun uploadVoiceSampleFile() {
-        activity.launchVoiceSamplePicker()
-    }
+    fun uploadVoiceSampleFile() = activity.launchVoiceSamplePicker()
 
     @JavascriptInterface
     fun enrollBiometricFromSavedSample(): String {
@@ -346,8 +432,7 @@ class JarvisWebBridge(
     @JavascriptInterface
     fun cloneVoiceOnElevenLabs() {
         val cfg = runtime.db.getConfig()
-        val path = runtime.db.getVoiceSamplePath()
-        val file = path?.let { File(it) }
+        val file = runtime.db.getVoiceSamplePath()?.let { File(it) }
         if (file == null || !file.exists()) {
             runtime.emitUi("toast", JSONObject().put("message", "Record/upload WAV sample first.").put("error", true).toString())
             return
@@ -365,9 +450,7 @@ class JarvisWebBridge(
     }
 
     @JavascriptInterface
-    fun speakTestPhrase(text: String) {
-        runtime.speakHuman(text)
-    }
+    fun speakTestPhrase(text: String) = runtime.speakHuman(text, allowContinuousResume = false)
 
     @JavascriptInterface
     fun addMemoryFact(category: String, key: String, value: String) {
@@ -378,6 +461,48 @@ class JarvisWebBridge(
     @JavascriptInterface
     fun deleteMemoryFact(id: Long) {
         runtime.db.deleteMemory(id)
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun addVaultNote(title: String, content: String): String {
+        val cat = SecondBrainFts.categorizeIdea("$title $content")
+        runtime.db.addVaultNote(cat, title.ifBlank { content.take(36) }, content, cat)
+        runtime.emitUi("state_refresh", "{}")
+        return "Saved note under '$cat'"
+    }
+
+    @JavascriptInterface
+    fun searchVaultNotes(query: String): String {
+        if (runtime.db.getConfig().decoyGuestMode) return "[]"
+        val hits = SecondBrainFts.rankFtsMatches(runtime.db.listVaultNotes(100), query, 20)
+        val arr = JSONArray()
+        hits.forEach { n ->
+            arr.put(JSONObject().apply {
+                put("id", n.id); put("category", n.category); put("title", n.title); put("content", n.content)
+            })
+        }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun deleteVaultNote(id: Long) {
+        runtime.db.deleteVaultNote(id)
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun addCustomSkill(sentence: String): String {
+        val parsed = CustomSkillEngine.parseNewSkillCommand(sentence)
+            ?: return "Format: 'Naya skill banao: jab main coding boloon toh wifi settings aur youtube kholo'"
+        runtime.db.upsertCustomSkill(parsed.triggerPhrase, parsed.actionsJson())
+        runtime.emitUi("state_refresh", "{}")
+        return "Saved custom skill '${parsed.triggerPhrase}'"
+    }
+
+    @JavascriptInterface
+    fun deleteCustomSkill(id: Long) {
+        runtime.db.deleteCustomSkill(id)
         runtime.emitUi("state_refresh", "{}")
     }
 
@@ -394,9 +519,7 @@ class JarvisWebBridge(
     }
 
     @JavascriptInterface
-    fun pickDocumentForBrain() {
-        activity.launchDocumentPicker()
-    }
+    fun pickDocumentForBrain() = activity.launchDocumentPicker()
 
     @JavascriptInterface
     fun deleteDocument(id: Long) {
@@ -410,7 +533,7 @@ class JarvisWebBridge(
             val res = runtime.translator.translate(text, src, dst)
             val out = res.getOrElse { "Translation error: ${it.message}" }
             runtime.emitUi("translation_result", JSONObject().put("text", out).toString())
-            if (speakOut && res.isSuccess) runtime.speakHuman(out)
+            if (speakOut && res.isSuccess) runtime.speakHuman(out, allowContinuousResume = false)
         }
     }
 
@@ -467,10 +590,107 @@ class JarvisWebBridge(
     fun scanMessagePhishing(sender: String, body: String): String {
         val report = PhishingGuard.analyzeMessage(sender, body)
         return JSONObject().apply {
-            put("suspicious", report.isSuspicious)
-            put("riskScore", report.riskScore)
-            put("reasons", JSONArray(report.reasons))
+            put("suspicious", report.isSuspicious); put("riskScore", report.riskScore); put("reasons", JSONArray(report.reasons))
         }.toString()
+    }
+
+    @JavascriptInterface
+    fun startOwaspSandbox(): String {
+        val msg = runtime.owaspLab.start()
+        runtime.emitUi("state_refresh", "{}")
+        return msg
+    }
+
+    @JavascriptInterface
+    fun stopOwaspSandbox(): String {
+        runtime.owaspLab.stop()
+        runtime.emitUi("state_refresh", "{}")
+        return "OWASP Practice Lab stopped"
+    }
+
+    @JavascriptInterface
+    fun submitCyberFlag(challengeId: String, submittedFlag: String): String {
+        val (ok, xp) = LocalOwaspSandboxServer.evaluateFlag(challengeId, submittedFlag)
+        if (!ok) return "Flag गलत है। http://127.0.0.1:8088 लैब में Secure Toggle आज़माएं।"
+        val newTotal = runtime.db.getTotalCyberXp() + xp
+        val rank = LocalOwaspSandboxServer.computeRankTitle(newTotal)
+        runtime.db.recordCyberChallenge(challengeId, rank, xp)
+        runtime.emitUi("state_refresh", "{}")
+        return "शाबाश! +$xp XP मिले। नया रैंक: $rank"
+    }
+
+    @JavascriptInterface
+    fun runCryptoTool(op: String, input: String, passphrase: String): String {
+        return runCatching {
+            when (op) {
+                "sha256" -> DefensiveCryptoAudit.sha256Hex(input)
+                "md5" -> DefensiveCryptoAudit.md5Hex(input)
+                "b64_enc" -> DefensiveCryptoAudit.base64Encode(input)
+                "b64_dec" -> DefensiveCryptoAudit.base64Decode(input)
+                "hex_enc" -> DefensiveCryptoAudit.toHex(input)
+                "hex_dec" -> DefensiveCryptoAudit.fromHex(input)
+                "aes_enc" -> DefensiveCryptoAudit.aesEncryptText(input, passphrase)
+                "aes_dec" -> DefensiveCryptoAudit.aesDecryptText(input, passphrase)
+                "jwt" -> DefensiveCryptoAudit.decodeJwt(input).toString(2)
+                "entropy" -> DefensiveCryptoAudit.analyzePasswordEntropy(input).toString(2)
+                else -> "Unknown op"
+            }
+        }.getOrElse { "Tool note: ${it.message}" }
+    }
+
+    @JavascriptInterface
+    fun auditInstalledAppsSecurity(): String =
+        DefensiveCryptoAudit.auditInstalledApps(activity.applicationContext, 20).toString()
+
+    @JavascriptInterface
+    fun getRadarAndFocusJson(): String {
+        val res = JSONObject()
+        res.put("radar", runtime.radarEngine.getHardwareRadarJson())
+        res.put("focus", runtime.radarEngine.getScreenTimeFocusJson())
+        return res.toString()
+    }
+
+    @JavascriptInterface
+    fun openUsageStatsSetup() = runtime.radarEngine.openUsageAccessSettings()
+
+    @JavascriptInterface
+    fun sendSmartHomeAction(payloadJson: String) {
+        val url = runtime.db.getConfig().smartHomeBridgeUrl
+        runtime.scope.launch {
+            val res = runtime.radarEngine.sendSmartHomeCommand(url, payloadJson)
+            runtime.emitUi("toast", JSONObject().put("message", res.getOrElse { it.message ?: "Smart home error" }).toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun produceVideo3d(idea: String) {
+        val cfg = runtime.db.getConfig()
+        runtime.scope.launch {
+            runtime.emitUi("brain_progress", JSONObject().put("status", "3D 9:16 स्क्रिप्ट और हिंदी ऑडियो बन रहा है...").toString())
+            val res = runtime.videoStudio.produceFull9x16Video(idea, cfg.fastApiServerUrl, cfg.voiceAccent) { prog ->
+                runtime.emitUi("brain_progress", JSONObject().put("status", prog).toString())
+            }
+            res.onSuccess { v ->
+                runtime.db.addVideoProject(v.title, idea, JarvisVideoStudioEngine.serializeScenesJson(v.scenes), v.mp4File.absolutePath)
+                runtime.emitUi("toast", JSONObject().put("message", "MP4 Ready in Movies/JARVIS_Studio (${v.scenes.size} scenes)").toString())
+                runtime.emitUi("state_refresh", "{}")
+            }.onFailure { err ->
+                val scenes = JarvisVideoStudioEngine.buildDefaultScenes(idea)
+                runtime.db.addVideoProject(idea.take(40), idea, JarvisVideoStudioEngine.serializeScenesJson(scenes), "")
+                runtime.emitUi("toast", JSONObject().put("message", "Script saved; MP4 note: ${err.message}").put("error", true).toString())
+                runtime.emitUi("state_refresh", "{}")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun openOrShareVideo(path: String) = activity.shareOrPlayVideoPath(path)
+
+    @JavascriptInterface
+    fun toggleSurvivalBeacon(enable: Boolean): String {
+        val msg = runtime.survivalEngine.toggleSurvivalBeacon(enable)
+        runtime.emitUi("state_refresh", "{}")
+        return msg
     }
 
     @JavascriptInterface
@@ -481,14 +701,10 @@ class JarvisWebBridge(
     }
 
     @JavascriptInterface
-    fun setFloatingOrbEnabled(enable: Boolean): String {
-        return activity.setOsDaemonOrb(enable)
-    }
+    fun setFloatingOrbEnabled(enable: Boolean): String = activity.setOsDaemonOrb(enable)
 
     @JavascriptInterface
-    fun openCameraVision() {
-        activity.launchCameraVision()
-    }
+    fun openCameraVision() = activity.launchCameraVision()
 
     @JavascriptInterface
     fun connectPcBridge(wsUrl: String) {
@@ -507,17 +723,11 @@ class JarvisWebBridge(
     fun sendClipboardToPc(): String = runtime.pcBridge.sendClipboard().getOrElse { it.message ?: "Bridge error" }
 
     @JavascriptInterface
-    fun exportEncryptedBackup(passphrase: String) {
-        activity.launchEncryptedBackupExport(passphrase)
-    }
+    fun exportEncryptedBackup(passphrase: String) = activity.launchEncryptedBackupExport(passphrase)
 
     @JavascriptInterface
-    fun importEncryptedBackup(passphrase: String) {
-        activity.launchEncryptedBackupImport(passphrase)
-    }
+    fun importEncryptedBackup(passphrase: String) = activity.launchEncryptedBackupImport(passphrase)
 
     @JavascriptInterface
-    fun requestPermissionAction(kind: String) {
-        activity.handlePermissionAction(kind)
-    }
+    fun requestPermissionAction(kind: String) = activity.handlePermissionAction(kind)
 }

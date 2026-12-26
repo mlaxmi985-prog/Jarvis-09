@@ -28,4 +28,19 @@ class JarvisOrbGLView @JvmOverloads constructor(
     fun setVisualState(state: OrbVisualState) {
         orbRenderer.visualState = state
     }
+
+    fun setMoodColorHex(hex: String) {
+        runCatching {
+            val c = android.graphics.Color.parseColor(hex)
+            orbRenderer.targetMoodRgb = floatArrayOf(
+                android.graphics.Color.red(c) / 255f,
+                android.graphics.Color.green(c) / 255f,
+                android.graphics.Color.blue(c) / 255f
+            )
+        }
+    }
+
+    fun setDayWeatherFactor(factor: Float) {
+        orbRenderer.dayWeatherFactor = factor.coerceIn(0f, 1f)
+    }
 }

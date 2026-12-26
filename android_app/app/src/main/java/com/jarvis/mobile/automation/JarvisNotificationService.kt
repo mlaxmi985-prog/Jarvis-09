@@ -7,14 +7,15 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.jarvis.mobile.core.JarvisRuntime
+import com.jarvis.mobile.core.SecondBrainFts
 import com.jarvis.mobile.llm.HumanPersonaPrompt
 import java.util.Collections
 
 /**
  * Monitors notifications for:
- * 1. Real-time Scam/Phishing link protection (PhishingGuard)
- * 2. WhatsApp & Messaging Auto-Pilot with Human Hinglish inline replies via RemoteInput
- * 3. Urgent VIP message read-aloud announcements
+ * 1. Real-time Scam/Phishing protection (PhishingGuard)
+ * 2. Offline Auto UPI & Earnings SMS Tracker
+ * 3. Shift/Driving Hindi Notification Announcement + WhatsApp RemoteInput Auto-Reply
  */
 class JarvisNotificationService : NotificationListenerService() {
 
@@ -38,32 +39,46 @@ class JarvisNotificationService : NotificationListenerService() {
         val runtime = JarvisRuntime.getInstance(applicationContext)
         val cfg = runtime.db.getConfig()
 
-        // 1. Phishing & Scam Link Protection
+        // 1. Offline Auto UPI & Earnings Ledger Extraction
+        val upiParsed = SecondBrainFts.parseUpiTransaction(title, text)
+        if (upiParsed != null) {
+            runtime.db.addUpiTransaction(
+                kind = upiParsed.kind,
+                amount = upiParsed.amount,
+                merchant = upiParsed.merchant,
+                category = upiParsed.category,
+                rawSms = text.take(200)
+            )
+        }
+
+        // 2. Phishing & Scam Link Protection
         if (cfg.phishingGuardEnabled) {
             val report = PhishingGuard.analyzeMessage(title, text)
             if (report.isSuspicious) {
                 val warnText = "Scam alert from $title (score ${report.riskScore}%): ${report.reasons.joinToString("; ")}"
                 runtime.db.addSecurityEvent("PHISHING_WARNING", warnText, "critical")
                 runtime.postHighPriorityAlert("SCAM / PHISHING WARNING", warnText)
-                runtime.speakHuman("Savdhaan! Ek suspicious scam message aaya hai $title se. Is link pe click mat karna.")
+                runtime.speakHuman("सावधान बॉस! $title से संदिग्ध स्कैम संदेश आया है। इस लिंक पर क्लिक मत कीजिएगा।")
             }
         }
 
-        // 2. WhatsApp / Messaging Auto-Pilot
+        // 3. Hands-Free Hindi Announcement + WhatsApp / Messaging Auto-Pilot
         val isWhatsApp = sbn.packageName == "com.whatsapp" || sbn.packageName == "com.whatsapp.w4b"
         val isSmsApp = sbn.packageName.contains("messaging") || sbn.packageName.contains("mms")
-        if ((isWhatsApp || isSmsApp) && cfg.whatsAppAutoPilot) {
+        val isShiftOrAutoPilot = cfg.activeProtocol == "shift" || cfg.whatsAppAutoPilot
+
+        if ((isWhatsApp || isSmsApp) && isShiftOrAutoPilot) {
             val matchedVip = runtime.db.listVipContacts().firstOrNull { v ->
                 title.contains(v.name, ignoreCase = true) || (v.phone.isNotBlank() && title.contains(v.phone))
             }
             val relationship = matchedVip?.relationship ?: "friend"
             val urgent = (matchedVip?.notifyUrgent == true) || HumanPersonaPrompt.containsUrgentSignal(text.lowercase())
 
-            if (urgent) {
-                runtime.speakHuman("$title ka urgent message aaya hai: ${text.take(120)}")
+            if (urgent || cfg.activeProtocol == "shift") {
+                runtime.speakHuman("जी बॉस, $title का संदेश आया है: ${text.take(120)}")
             }
 
-            if (isWhatsApp) {
+            if (isWhatsApp && cfg.whatsAppAutoPilot) {
                 val replyAction = sbn.notification.actions?.firstOrNull { act ->
                     act.remoteInputs?.isNotEmpty() == true && act.actionIntent != null
                 }

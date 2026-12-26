@@ -275,12 +275,12 @@ def _build_offline_fallback_reply(
     mem_hint = ""
     if memories:
         top = memories[0]
-        mem_hint = f" Yaad hai: {top['fact_key']} = {top['fact_value']}."
+        mem_hint = f" मुझे याद है: {top['fact_key']} = {top['fact_value']}."
     msg = req.message.strip()
     if req.language.startswith("hi"):
         return (
-            f"Haan boss, maine '{msg}' note kar liya hai.{mem_hint} "
-            f"Abhi cloud Gemini key active nahi hai ({reason}), isliye safe local Cloud-Brain mode se jawab de raha hoon."
+            f"जी बॉस, मैंने '{msg}' नोट कर लिया है।{mem_hint} "
+            f"अभी क्लाउड जेमिनी की सक्रिय नहीं है ({reason}), इसलिए सुरक्षित लोकल क्लाउड-ब्रेन मोड से जवाब दे रहा हूँ।"
         )
     return (
         f"Got it, noted '{msg}'.{mem_hint} "
@@ -345,10 +345,16 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
         memory_lines = "\n".join(
             f"- [{m['category']}] {m['fact_key']}: {m['fact_value']}" for m in memories
         )
+        lang_directive = (
+            "हमेशा प्राकृतिक भारतीय हिंदी (देवनागरी लिपि, जैसे 'जी बॉस, ...') में स्पष्ट और आत्मीय उत्तर दें ताकि भारतीय उच्चारण साफ़ रहे।"
+            if req.language.startswith("hi")
+            else "Respond in natural, warm conversational English matching the requested accent."
+        )
         system_prompt = "\n".join(
             part
             for part in [
-                "You are a natural human-like Indian Hinglish/English personal assistant. Never say 'I am an AI'.",
+                "You are a warm human personal companion. Never say 'I am an AI' or 'मैं एक AI हूँ'.",
+                lang_directive,
                 f"Expert mode: {req.expert_mode}.",
                 req.system_context.strip(),
                 f"Saved memories:\n{memory_lines}" if memory_lines else "",
@@ -378,6 +384,37 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
             "engine": engine,
             "memories_used": len(memories),
             "user_id": req.user_id,
+        }
+
+    @app.post("/studio/storyboard")
+    def build_storyboard(payload: dict[str, Any]) -> dict[str, Any]:
+        topic = str(payload.get("topic", "Aarav and Sheru Adventure")).strip() or "Aarav and Sheru"
+        return {
+            "topic": topic,
+            "aspect_ratio": "9:16",
+            "scenes": [
+                {
+                    "scene": 1,
+                    "duration_sec": 4,
+                    "visual_prompt": f"Pixar-style 3D cinematic opening shot for {topic}, warm sunset rim light, 9:16 vertical",
+                    "voiceover_hi": f"[excited] देखिए बॉस, {topic} की यह कहानी यहीं से शुरू होती है!",
+                    "sfx": "Cinematic bass riser",
+                },
+                {
+                    "scene": 2,
+                    "duration_sec": 5,
+                    "visual_prompt": f"Dynamic low-angle 3D tracking shot in glowing futuristic studio for {topic}, 9:16 vertical",
+                    "voiceover_hi": "[dramatic] अचानक स्क्रीन पर एक गुप्त सिग्नल चमक उठता है। [pause]",
+                    "sfx": "Hologram pulse whoosh",
+                },
+                {
+                    "scene": 3,
+                    "duration_sec": 4,
+                    "visual_prompt": f"Emotional close-up hero resolution shot for {topic}, volumetric cyan glow, 9:16 vertical",
+                    "voiceover_hi": "[calm] और सही सोच के साथ हर मुश्किल आसान हो जाती है।",
+                    "sfx": "Warm ambient resolve chord",
+                },
+            ],
         }
 
     @app.get("/memory")

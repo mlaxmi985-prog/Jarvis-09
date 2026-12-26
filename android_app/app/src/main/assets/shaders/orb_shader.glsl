@@ -19,6 +19,8 @@ uniform float uTime;
 uniform vec2 uResolution;
 uniform float uAudioAmp;
 uniform float uState; // 0=idle, 1=listening, 2=speaking, 3=thinking
+uniform vec3 uMoodColor; // dynamic EmotionEngine mood tint
+uniform float uDayFactor; // 0=night deep sapphire, 0.5=daylight crisp cyan, 1=golden sunset
 
 float ringGlow(float dist, float radius, float thickness, float sharpness) {
     float d = abs(dist - radius);
@@ -33,18 +35,16 @@ void main() {
     float r = length(uv);
     float angle = atan(uv.y, uv.x);
 
-    // Base deep obsidian space HUD background
-    vec3 col = vec3(0.015, 0.024, 0.048);
+    // Base deep obsidian space HUD background subtly tinted by time of day
+    vec3 col = mix(vec3(0.012, 0.020, 0.044), vec3(0.022, 0.030, 0.056), clamp(uDayFactor, 0.0, 1.0));
 
-    // State color palette: cyan (#00F0FF) + electric blue (#1E7BFF), shifting brighter on voice
-    vec3 cyan = vec3(0.0, 0.94, 1.0);
-    vec3 electricBlue = vec3(0.11, 0.48, 1.0);
-    vec3 energyAccent = mix(cyan, vec3(0.35, 0.98, 1.0), clamp(uAudioAmp * 1.4, 0.0, 1.0));
+    vec3 cyan = max(uMoodColor, vec3(0.0, 0.05, 0.05));
+    vec3 electricBlue = mix(vec3(0.11, 0.48, 1.0), cyan, 0.35);
+    vec3 ambientTint = mix(cyan, vec3(1.0, 0.72, 0.25), smoothstep(0.68, 1.0, uDayFactor) * 0.28);
+    vec3 energyAccent = mix(ambientTint, vec3(0.85, 0.98, 1.0), clamp(uAudioAmp * 0.65, 0.0, 0.7));
     if (uState > 1.5 && uState < 2.5) {
-        // Speaking aura shifts to vibrant sapphire-cyan harmonic wave
         energyAccent = mix(electricBlue, cyan, 0.65 + 0.35 * sin(uTime * 8.0));
     } else if (uState > 2.5) {
-        // Thinking aura adds subtle warm amber pulse inside arc core
         energyAccent = mix(cyan, vec3(1.0, 0.52, 0.12), 0.35 + 0.25 * sin(uTime * 5.0));
     }
 

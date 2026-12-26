@@ -43,6 +43,7 @@ class JarvisOSDaemon : Service() {
     private var windowManager: WindowManager? = null
     private var orbView: HolographicOrbOverlayView? = null
     private var statusBadgeView: TextView? = null
+    private var subtitleOverlayView: TextView? = null
     private var badgeParams: WindowManager.LayoutParams? = null
 
     private val handler = Handler(Looper.getMainLooper())
@@ -228,6 +229,27 @@ class JarvisOSDaemon : Service() {
             }
         })
 
+        val subParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (76 * density).toInt()
+        }
+        val subBanner = TextView(this).apply {
+            setBackgroundColor(Color.parseColor("#DD040914"))
+            setTextColor(Color.parseColor("#FFF0A5"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(24, 14, 24, 14)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        subtitleOverlayView = subBanner
+        runCatching { windowManager?.addView(subBanner, subParams) }
+
         orbView = view
         windowManager?.addView(view, params)
     }
@@ -238,6 +260,16 @@ class JarvisOSDaemon : Service() {
         sb.visibility = View.VISIBLE
         handler.removeCallbacks(hideBadgeRunnable)
         handler.postDelayed(hideBadgeRunnable, 4200L)
+
+        val cfg = JarvisRuntime.getInstance(applicationContext).db.getConfig()
+        val sub = subtitleOverlayView
+        if (sub != null && cfg.liveSubtitleOverlay && msg.isNotBlank()) {
+            sub.text = msg.take(180)
+            sub.visibility = View.VISIBLE
+            handler.postDelayed({ sub.visibility = View.GONE }, 5000L)
+        } else if (sub != null && !cfg.liveSubtitleOverlay) {
+            sub.visibility = View.GONE
+        }
     }
 
     private fun onOrbTapped() {
@@ -248,7 +280,7 @@ class JarvisOSDaemon : Service() {
         } else {
             val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (hasMic) {
-                showFloatingStatusPill("Listening...")
+                showFloatingStatusPill("सुन रहा हूँ...")
                 runtime.startVoiceListening()
             } else {
                 val wake = Intent(this, MainActivity::class.java).apply {
@@ -268,8 +300,10 @@ class JarvisOSDaemon : Service() {
         JarvisRuntime.getInstance(applicationContext).overlayStatusCallback = null
         orbView?.let { runCatching { windowManager?.removeView(it) } }
         statusBadgeView?.let { runCatching { windowManager?.removeView(it) } }
+        subtitleOverlayView?.let { runCatching { windowManager?.removeView(it) } }
         orbView = null
         statusBadgeView = null
+        subtitleOverlayView = null
     }
 
     private class HolographicOrbOverlayView(

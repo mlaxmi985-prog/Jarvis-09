@@ -122,12 +122,17 @@ class OfflineVoiceEngine(private val context: Context) {
                 systemTtsReady = (status == TextToSpeech.SUCCESS)
                 if (systemTtsReady) {
                     val hiLocale = Locale.Builder().setLanguage("hi").setRegion("IN").build()
+                    val enInLocale = Locale.Builder().setLanguage("en").setRegion("IN").build()
                     val res = systemTts?.isLanguageAvailable(hiLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED
                     if (res >= TextToSpeech.LANG_AVAILABLE) {
                         systemTts?.language = hiLocale
+                    } else if ((systemTts?.isLanguageAvailable(enInLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE) {
+                        systemTts?.language = enInLocale
                     } else {
-                        systemTts?.language = Locale.US
+                        systemTts?.language = Locale.Builder().setLanguage("hi").build()
                     }
+                    systemTts?.setSpeechRate(1.0f)
+                    systemTts?.setPitch(0.95f)
                     systemTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
                         override fun onDone(utteranceId: String?) {
@@ -486,7 +491,11 @@ class OfflineVoiceEngine(private val context: Context) {
             val sr = SpeechRecognizer.createSpeechRecognizer(appContext)
             nativeRecognizer = sr
 
-            val langTag = if (languageCode.lowercase().startsWith("en")) "en-IN" else "hi-IN"
+            val langTag = when {
+                languageCode.equals("en-GB", ignoreCase = true) -> "en-GB"
+                languageCode.equals("en-IN", ignoreCase = true) || languageCode.equals("en", ignoreCase = true) -> "en-IN"
+                else -> "hi-IN"
+            }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag)
@@ -670,25 +679,42 @@ class OfflineVoiceEngine(private val context: Context) {
         isRecordingSample = false
     }
 
-    suspend fun speakOffline(text: String, preferredLang: String = "auto"): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun speakOffline(
+        text: String,
+        preferredAccent: String = "hi-IN",
+        speechRate: Float = 1.0f,
+        pitch: Float = 0.95f,
+        volumeScale: Float = 1.0f
+    ): Result<String> = withContext(Dispatchers.IO) {
         stopTtsRequested = false
         val clean = text.trim()
         if (clean.isEmpty()) return@withContext Result.success("empty")
 
-        val hasDevanagari = clean.any { it in '\u0900'..'\u097F' }
-        val useHindiModel = when (preferredLang.lowercase()) {
-            "hi" -> true
-            "en", "en-us" -> false
-            else -> hasDevanagari
+        val normalizedAccent = when {
+            preferredAccent.equals("en-GB", ignoreCase = true) -> "en-GB"
+            preferredAccent.equals("en-IN", ignoreCase = true) || preferredAccent.equals("en", ignoreCase = true) -> "en-IN"
+            else -> "hi-IN"
         }
 
-        // Primary: Sherpa-ONNX Piper Neural TTS (skip blocking cold load if prewarm hasn't loaded and system TTS is ready -> instant fallback!)
+        // Prioritize Android Native hi-IN / en-IN / en-GB voice so pronunciation is authentic Indian/JARVIS (zero foreign accent)
+        val nativeRes = speakViaSystemTts(
+            text = clean,
+            accent = normalizedAccent,
+            speechRate = speechRate.coerceIn(0.75f, 1.35f),
+            pitch = pitch.coerceIn(0.75f, 1.15f),
+            volumeScale = volumeScale.coerceIn(0.35f, 1.0f)
+        )
+        if (nativeRes.isSuccess) return@withContext nativeRes
+
+        // Fallback to bundled Sherpa-ONNX Piper neural model ONLY if native Android TTS is unavailable
+        val hasDevanagari = clean.any { it in '\u0900'..'\u097F' }
+        val useHindiModel = normalizedAccent == "hi-IN" || hasDevanagari
         val sherpa = ensureSherpaTtsLoaded(useHindiModel)
         if (sherpa != null && !stopTtsRequested) {
             val sherpaRes = runCatching {
                 isSpeaking = true
                 val voice = sherpa.lang().ifBlank { if (useHindiModel) "hi" else "en-us" }
-                val genConfig = GenerationConfig(sid = 0, speed = 1.0f)
+                val genConfig = GenerationConfig(sid = 0, speed = speechRate.coerceIn(0.85f, 1.25f))
                 val phonResult = runCatching { piperPhonemizeText(clean, voice) }.getOrNull()
                 if (phonResult != null) {
                     try {
@@ -700,7 +726,7 @@ class OfflineVoiceEngine(private val context: Context) {
                     if (audio.samples.isEmpty()) throw IllegalStateException("Empty Sherpa audio buffer")
                     playFloatPcm(audio.samples, audio.sampleRate)
                 } else {
-                    val audio = sherpa.generate(text = clean, sid = 0, speed = 1.0f)
+                    val audio = sherpa.generate(text = clean, sid = 0, speed = speechRate.coerceIn(0.85f, 1.25f))
                     if (audio.samples.isEmpty()) throw IllegalStateException("Empty Sherpa audio buffer")
                     playFloatPcm(audio.samples, audio.sampleRate)
                 }
@@ -708,14 +734,62 @@ class OfflineVoiceEngine(private val context: Context) {
             }
             isSpeaking = false
             if (sherpaRes.isSuccess) return@withContext sherpaRes
-            Log.w(TAG, "Sherpa TTS failed, falling back to native Android TTS", sherpaRes.exceptionOrNull())
         }
-
-        // Automatic Fallback: Android Native TextToSpeech (Hindi hi-IN / English en-IN)
-        return@withContext speakViaSystemTts(clean, preferHindi = hasDevanagari || preferredLang.startsWith("hi"))
+        return@withContext nativeRes
     }
 
-    private suspend fun speakViaSystemTts(text: String, preferHindi: Boolean): Result<String> {
+    suspend fun synthesizeSceneWav(
+        text: String,
+        outputWavFile: File,
+        accent: String = "hi-IN",
+        speechRate: Float = 1.0f,
+        pitch: Float = 0.95f
+    ): Result<File> = withContext(Dispatchers.IO) {
+        val clean = text.trim()
+        if (clean.isBlank()) return@withContext Result.failure(IllegalArgumentException("Empty scene voiceover"))
+        if (!systemTtsReady || systemTts == null) {
+            if (systemTts == null) initSystemTtsFallback()
+            var waited = 0
+            while (!systemTtsReady && waited < 1800) {
+                kotlinx.coroutines.delay(100L)
+                waited += 100
+            }
+        }
+        val tts = systemTts ?: return@withContext Result.failure(IllegalStateException("TextToSpeech unavailable"))
+        outputWavFile.parentFile?.mkdirs()
+        val uttId = "studio_${System.currentTimeMillis()}"
+        val done = CompletableDeferred<Boolean>()
+        pendingTtsUtterances[uttId] = done
+        return@withContext try {
+            applyAuthenticLocaleAndVoice(tts, accent)
+            tts.setSpeechRate(speechRate.coerceIn(0.75f, 1.35f))
+            tts.setPitch(pitch.coerceIn(0.75f, 1.15f))
+            val res = tts.synthesizeToFile(clean, Bundle(), outputWavFile, uttId)
+            if (res != TextToSpeech.SUCCESS) {
+                pendingTtsUtterances.remove(uttId)
+                Result.failure(IllegalStateException("synthesizeToFile error $res"))
+            } else {
+                val ok = withTimeoutOrNull(25_000L) { done.await() } ?: false
+                if (ok && outputWavFile.exists() && outputWavFile.length() > 44) {
+                    Result.success(outputWavFile)
+                } else {
+                    Result.failure(IllegalStateException("WAV synthesis did not finish"))
+                }
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        } finally {
+            pendingTtsUtterances.remove(uttId)
+        }
+    }
+
+    private suspend fun speakViaSystemTts(
+        text: String,
+        accent: String,
+        speechRate: Float,
+        pitch: Float,
+        volumeScale: Float
+    ): Result<String> {
         if (!systemTtsReady || systemTts == null) {
             if (systemTts == null) initSystemTtsFallback()
             var waited = 0
@@ -733,22 +807,19 @@ class OfflineVoiceEngine(private val context: Context) {
         pendingTtsUtterances[uttId] = done
         isSpeaking = true
         return try {
-            val targetLocale = if (preferHindi) {
-                Locale.Builder().setLanguage("hi").setRegion("IN").build()
-            } else {
-                Locale.Builder().setLanguage("en").setRegion("IN").build()
+            val activeTag = applyAuthenticLocaleAndVoice(tts, accent)
+            tts.setSpeechRate(speechRate)
+            tts.setPitch(pitch)
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeScale)
             }
-            if ((tts.isLanguageAvailable(targetLocale)) >= TextToSpeech.LANG_AVAILABLE) {
-                tts.language = targetLocale
-            }
-            tts.setSpeechRate(1.03f)
-            val code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, uttId)
+            val code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, uttId)
             if (code != TextToSpeech.SUCCESS) {
                 pendingTtsUtterances.remove(uttId)
                 Result.failure(IllegalStateException("Android TextToSpeech returned error $code"))
             } else {
                 withTimeoutOrNull(25_000L) { done.await() }
-                Result.success("AndroidNativeTTS(${targetLocale.toLanguageTag()})")
+                Result.success("AndroidNativeTTS($activeTag)")
             }
         } catch (t: Throwable) {
             Result.failure(t)
@@ -756,6 +827,44 @@ class OfflineVoiceEngine(private val context: Context) {
             pendingTtsUtterances.remove(uttId)
             isSpeaking = false
         }
+    }
+
+    private fun applyAuthenticLocaleAndVoice(tts: TextToSpeech, accent: String): String {
+        val hiIn = Locale.Builder().setLanguage("hi").setRegion("IN").build()
+        val enIn = Locale.Builder().setLanguage("en").setRegion("IN").build()
+        val enGb = Locale.Builder().setLanguage("en").setRegion("GB").build()
+
+        val targetLocale = when (accent) {
+            "en-GB" -> if (tts.isLanguageAvailable(enGb) >= TextToSpeech.LANG_AVAILABLE) enGb else enIn
+            "en-IN" -> if (tts.isLanguageAvailable(enIn) >= TextToSpeech.LANG_AVAILABLE) enIn else hiIn
+            else -> when {
+                tts.isLanguageAvailable(hiIn) >= TextToSpeech.LANG_AVAILABLE -> hiIn
+                tts.isLanguageAvailable(enIn) >= TextToSpeech.LANG_AVAILABLE -> enIn
+                else -> Locale.Builder().setLanguage("hi").build()
+            }
+        }
+        tts.language = targetLocale
+
+        runCatching {
+            val allVoices = tts.voices?.toList().orEmpty()
+            if (allVoices.isNotEmpty()) {
+                val chosenName = selectPreferredVoiceName(
+                    candidates = allVoices.map { v ->
+                        VoiceCandidate(
+                            name = v.name,
+                            languageTag = v.locale.toLanguageTag(),
+                            isNetwork = v.isNetworkConnectionRequired,
+                            quality = v.quality
+                        )
+                    },
+                    requestedAccent = accent
+                )
+                if (chosenName != null) {
+                    allVoices.firstOrNull { it.name == chosenName }?.let { tts.voice = it }
+                }
+            }
+        }
+        return targetLocale.toLanguageTag()
     }
 
     private fun playFloatPcm(samples: FloatArray, sampleRate: Int) {
@@ -867,5 +976,63 @@ class OfflineVoiceEngine(private val context: Context) {
 
     companion object {
         private const val TAG = "JarvisVoiceEngine"
+
+        private val EXCLUDED_FOREIGN_PREFIXES = setOf(
+            "es", "fr", "de", "ja", "zh", "ko", "it", "pt", "ru", "nl", "pl",
+            "tr", "ar", "th", "vi", "id", "sv", "da", "fi", "nb", "el", "cs", "hu", "ro", "uk"
+        )
+
+        data class VoiceCandidate(
+            val name: String,
+            val languageTag: String,
+            val isNetwork: Boolean,
+            val quality: Int
+        )
+
+        /**
+         * Selects the cleanest local/offline voice for the requested accent (hi-IN, en-IN, en-GB),
+         * strictly excluding foreign non-Indian/non-GB locales so pronunciation never drifts.
+         */
+        fun selectPreferredVoiceName(
+            candidates: List<VoiceCandidate>,
+            requestedAccent: String
+        ): String? {
+            if (candidates.isEmpty()) return null
+            val allowed = candidates.filter { v ->
+                val lang = v.languageTag.lowercase(Locale.ROOT).substringBefore("-").substringBefore("_")
+                lang !in EXCLUDED_FOREIGN_PREFIXES
+            }
+            if (allowed.isEmpty()) return null
+
+            val normReq = requestedAccent.replace("_", "-").lowercase(Locale.ROOT)
+            val fallbackOrder = when (normReq) {
+                "en-gb" -> listOf("en-gb", "en-in", "hi-in")
+                "en-in" -> listOf("en-in", "hi-in")
+                else -> listOf("hi-in", "hi", "en-in")
+            }
+
+            for (prefix in fallbackOrder) {
+                val matching = allowed.filter { v ->
+                    val tag = v.languageTag.replace("_", "-").lowercase(Locale.ROOT)
+                    tag == prefix || tag.startsWith("$prefix-") || (prefix == "hi" && tag == "hi")
+                }
+                if (matching.isNotEmpty()) {
+                    return matching.sortedWith(
+                        compareBy<VoiceCandidate> { it.isNetwork } // false (local offline) first
+                            .thenByDescending { it.quality }
+                            .thenBy { it.name.contains("network", ignoreCase = true) }
+                    ).first().name
+                }
+            }
+            return allowed.firstOrNull { !it.isNetwork }?.name ?: allowed.first().name
+        }
+
+        fun computeAdaptiveVolume(ambientMeter0To100: Int): Float {
+            return when {
+                ambientMeter0To100 >= 65 -> 1.0f // Traffic / noisy environment
+                ambientMeter0To100 in 1..10 -> 0.62f // Quiet whisper mode
+                else -> 0.88f
+            }
+        }
     }
 }

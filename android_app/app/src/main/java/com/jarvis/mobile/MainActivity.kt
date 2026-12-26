@@ -46,9 +46,13 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.jarvis.mobile.agents.OsMode
 import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.JarvisDeviceAdminReceiver
 import com.jarvis.mobile.automation.JarvisNotificationService
@@ -56,6 +60,8 @@ import com.jarvis.mobile.automation.JarvisOSDaemon
 import com.jarvis.mobile.bridge.JarvisWebBridge
 import com.jarvis.mobile.core.JarvisRuntime
 import com.jarvis.mobile.nativecore.JarvisNativeEngine
+import com.jarvis.mobile.ui.GestureDrawPadView
+import com.jarvis.mobile.ui.HudFeedbackEngine
 import com.jarvis.mobile.ui.JarvisOrbGLView
 import com.jarvis.mobile.ui.OrbVisualState
 import com.jarvis.mobile.vision.CameraVisionActivity
@@ -66,6 +72,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -84,6 +91,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var panelAppDrawer: View
     private lateinit var panelWebSuite: View
     private lateinit var panelPermissionsSetup: View
+    private lateinit var panelDeskHud: View
+    private lateinit var panelGesturePad: View
 
     private lateinit var navHudBtn: MaterialButton
     private lateinit var navAppsBtn: MaterialButton
@@ -97,7 +106,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTileRam: TextView
     private lateinit var tvTileCpuNet: TextView
     private lateinit var tvTileDateOs: TextView
+    private lateinit var tvHudMoodPill: TextView
+    private lateinit var btnQuickOsModeCycle: MaterialButton
+    private lateinit var btnGesturePadOpen: MaterialButton
+    private lateinit var btnDeskHudToggle: MaterialButton
     private lateinit var btnTopDaemonOrb: MaterialButton
+    private lateinit var tvDeskClock: TextView
+    private lateinit var tvDeskDate: TextView
+    private lateinit var tvDeskBattery: TextView
+    private lateinit var tvDeskMood: TextView
+    private lateinit var gestureDrawPadView: GestureDrawPadView
     private lateinit var cardFirstLaunchPerms: MaterialCardView
     private lateinit var jarvisGlOrbView: JarvisOrbGLView
     private lateinit var tvOrbStateLabel: TextView
@@ -247,8 +265,12 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#04070D")
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.parseColor("#080E18")
         setContentView(R.layout.activity_main)
+
+        applySafeEdgeInsets()
 
         runtime = JarvisRuntime.getInstance(applicationContext)
         bindNativeHudViews()
@@ -257,7 +279,10 @@ class MainActivity : AppCompatActivity() {
         attachRuntimeListener()
         refreshPermissionUiState()
         syncNativeContinuousSwitch()
+        syncOsModeAndDeskHud()
         startHudLocationTelemetryIfPermitted()
+        runtime.radarEngine.startSensors()
+        HudFeedbackEngine.playBootChime(this)
         if (Settings.canDrawOverlays(this) && !JarvisOSDaemon.isRunning && !JarvisOSDaemon.userStoppedThisSession) {
             setOsDaemonOrb(true)
         }
@@ -265,14 +290,42 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (panelDeskHud.visibility == View.VISIBLE) {
+                    panelDeskHud.visibility = View.GONE
+                    return
+                }
+                if (panelGesturePad.visibility == View.VISIBLE) {
+                    panelGesturePad.visibility = View.GONE
+                    return
+                }
                 if (panelWebSuite.visibility == View.VISIBLE && webView.canGoBack()) {
                     webView.goBack()
                 } else if (panelHudCore.visibility != View.VISIBLE) {
                     showOsPanel(OsPanel.HUD)
                 }
-                // As a Home Launcher OS, pressing Back on the HUD root stays gracefully on Home
             }
         })
+    }
+
+    private fun applySafeEdgeInsets() {
+        val topHeader = findViewById<View>(R.id.topHudHeader)
+        val bottomNav = findViewById<View>(R.id.bottomOsNavBar)
+        val density = resources.displayMetrics.density
+        val padBaseTop = (10 * density).toInt()
+        val padBaseSide = (12 * density).toInt()
+        val padBaseBottom = (8 * density).toInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(topHeader) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(padBaseSide, bars.top + padBaseTop, padBaseSide, padBaseBottom)
+            insets
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { v, insets ->
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val padNav = (4 * density).toInt()
+            v.setPadding(padNav, padNav, padNav, navBars.bottom + padNav)
+            insets
+        }
     }
 
     private enum class OsPanel { HUD, APPS, SUITE, SETUP }
@@ -282,6 +335,8 @@ class MainActivity : AppCompatActivity() {
         panelAppDrawer = findViewById(R.id.panelAppDrawer)
         panelWebSuite = findViewById(R.id.panelWebSuite)
         panelPermissionsSetup = findViewById(R.id.panelPermissionsSetup)
+        panelDeskHud = findViewById(R.id.panelDeskHud)
+        panelGesturePad = findViewById(R.id.panelGesturePad)
 
         navHudBtn = findViewById(R.id.navHudBtn)
         navAppsBtn = findViewById(R.id.navAppsBtn)
@@ -295,7 +350,16 @@ class MainActivity : AppCompatActivity() {
         tvTileRam = findViewById(R.id.tvTileRam)
         tvTileCpuNet = findViewById(R.id.tvTileCpuNet)
         tvTileDateOs = findViewById(R.id.tvTileDateOs)
+        tvHudMoodPill = findViewById(R.id.tvHudMoodPill)
+        btnQuickOsModeCycle = findViewById(R.id.btnQuickOsModeCycle)
+        btnGesturePadOpen = findViewById(R.id.btnGesturePadOpen)
+        btnDeskHudToggle = findViewById(R.id.btnDeskHudToggle)
         btnTopDaemonOrb = findViewById(R.id.btnTopDaemonOrb)
+        tvDeskClock = findViewById(R.id.tvDeskClock)
+        tvDeskDate = findViewById(R.id.tvDeskDate)
+        tvDeskBattery = findViewById(R.id.tvDeskBattery)
+        tvDeskMood = findViewById(R.id.tvDeskMood)
+        gestureDrawPadView = findViewById(R.id.gestureDrawPadView)
         cardFirstLaunchPerms = findViewById(R.id.cardFirstLaunchPerms)
         jarvisGlOrbView = findViewById(R.id.jarvisGlOrbView)
         tvOrbStateLabel = findViewById(R.id.tvOrbStateLabel)
@@ -327,25 +391,71 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
         btnDrawerVoiceLaunch.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
             runtime.preferAppLaunchOnNextVoice = true
             ensureMicThenToggleListen()
-            Toast.makeText(this, "App naam bolein (e.g. YouTube, WhatsApp, Chrome)...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "ऐप का नाम बोलिए (जैसे YouTube, WhatsApp, Chrome)...", Toast.LENGTH_SHORT).show()
         }
 
-        // Nav Tabs
         navHudBtn.setOnClickListener { showOsPanel(OsPanel.HUD) }
         navAppsBtn.setOnClickListener { showOsPanel(OsPanel.APPS) }
         navSuiteBtn.setOnClickListener { showOsPanel(OsPanel.SUITE) }
         navSetupBtn.setOnClickListener { showOsPanel(OsPanel.SETUP) }
 
         btnTopDaemonOrb.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
             val enable = !JarvisOSDaemon.isRunning
             Toast.makeText(this, setOsDaemonOrb(enable), Toast.LENGTH_SHORT).show()
             updateDaemonButtonLabel()
         }
 
+        btnQuickOsModeCycle.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
+            val prev = runtime.db.getConfig()
+            val next = OsMode.fromId(prev.osMode).next()
+            val nextExpert = when (next) {
+                OsMode.CODER -> "coding"
+                OsMode.GUARDIAN -> "cybersecurity"
+                OsMode.OS_CORE -> prev.expertMode
+            }
+            runtime.db.saveConfig(prev.copy(osMode = next.id, expertMode = nextExpert))
+            syncOsModeAndDeskHud()
+            runtime.emitUi("state_refresh", "{}")
+            runtime.speakHuman(next.summaryHi, allowContinuousResume = false)
+        }
+
+        btnDeskHudToggle.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
+            panelDeskHud.visibility = View.VISIBLE
+            updateNativeTelemetryHeader()
+        }
+        findViewById<MaterialButton>(R.id.btnCloseDeskHud).setOnClickListener {
+            panelDeskHud.visibility = View.GONE
+        }
+        findViewById<MaterialButton>(R.id.btnDeskOrbTalk).setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
+            ensureMicThenToggleListen()
+        }
+
+        btnGesturePadOpen.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
+            panelGesturePad.visibility = View.VISIBLE
+        }
+        findViewById<MaterialButton>(R.id.btnCloseGesturePad).setOnClickListener {
+            panelGesturePad.visibility = View.GONE
+        }
+        gestureDrawPadView.onGestureRecognized = { ch ->
+            HudFeedbackEngine.playActionSuccess(this)
+            panelGesturePad.visibility = View.GONE
+            when (ch) {
+                'W' -> dispatchHudTextCommand("Open WhatsApp")
+                'T' -> dispatchHudTextCommand("Torch on")
+                'C' -> launchCameraVision()
+            }
+        }
+
         // First-launch banner buttons
-        findViewById<Button>(R.id.btnDismissFirstLaunch).setOnClickListener {
+        findViewById<MaterialButton>(R.id.btnDismissFirstLaunch).setOnClickListener {
             firstLaunchDismissed = true
             cardFirstLaunchPerms.visibility = View.GONE
         }
@@ -354,7 +464,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnQuickAcc).setOnClickListener { handlePermissionAction("accessibility") }
 
         // Central 60 FPS OpenGL Shader Orb -> 1-tap Talk!
-        jarvisGlOrbView.setOnClickListener { ensureMicThenToggleListen() }
+        jarvisGlOrbView.setOnClickListener {
+            HudFeedbackEngine.playOrbTap(this)
+            ensureMicThenToggleListen()
+        }
         findViewById<MaterialButton>(R.id.btnHudStopVoice).setOnClickListener {
             runtime.stopVoiceListening()
             runtime.stopAllVoiceOutput()
@@ -533,6 +646,34 @@ class MainActivity : AppCompatActivity() {
                         val txt = data.optString("text", "")
                         tvHudReply.text = "[$eng]\n$txt"
                     }
+                    "emotion_updated" -> {
+                        val label = data.optString("labelHi")
+                            .ifBlank { data.optString("moodLabelHi", "शांत / मित्रवत") }
+                        val hex = data.optString("orbHex")
+                            .ifBlank { data.optString("colorHex", "#00E5FF") }
+                        currentMoodLabelHi = label
+                        currentMoodOrbHex = hex
+                        findViewById<TextView>(R.id.tvHudMoodPill)?.apply {
+                            text = "MOOD: $label"
+                            runCatching { setTextColor(Color.parseColor(hex)) }
+                        }
+                        findViewById<TextView>(R.id.tvDeskMood)?.apply {
+                            text = "JARVIS OMEGA // $label"
+                            runCatching { setTextColor(Color.parseColor(hex)) }
+                        }
+                        jarvisGlOrbView.setMoodColorHex(hex)
+                    }
+                    "protocol_changed" -> {
+                        syncOsModeAndDeskHud()
+                        com.jarvis.mobile.ui.HudFeedbackEngine.playActionSuccess(this@MainActivity)
+                    }
+                    "video_rendered" -> {
+                        val title = data.optString("title", "JARVIS 3D Clip")
+                        val outPath = data.optString("savedGalleryUri")
+                            .ifBlank { data.optString("mp4Path") }
+                        com.jarvis.mobile.ui.HudFeedbackEngine.playActionSuccess(this@MainActivity)
+                        tvHudReply.text = "[3D Studio]\n🎬 $title\nSaved: $outPath"
+                    }
                     "vision_captured" -> {
                         val ocr = data.optString("ocr", "")
                         val labels = data.optString("labels", "")
@@ -550,10 +691,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Volatile
+    private var currentMoodLabelHi: String = com.jarvis.mobile.emotion.JarvisMood.CALM_FRIENDLY.labelHi
+
+    @Volatile
+    private var currentMoodOrbHex: String = com.jarvis.mobile.emotion.JarvisMood.CALM_FRIENDLY.orbHex
+
     fun syncNativeContinuousSwitch() {
         val continuous = runtime.db.getConfig().continuousHandsFree
         if (switchContinuousMode.isChecked != continuous) {
             switchContinuousMode.isChecked = continuous
+        }
+    }
+
+    fun syncOsModeAndDeskHud() {
+        runOnUiThread {
+            val cfg = runtime.db.getConfig()
+            val mode = OsMode.fromId(cfg.osMode)
+            findViewById<com.google.android.material.button.MaterialButton>(R.id.btnQuickOsModeCycle)?.text =
+                "MODE: ${mode.label}"
+            findViewById<TextView>(R.id.tvHudMoodPill)?.apply {
+                text = "MOOD: $currentMoodLabelHi"
+                runCatching { setTextColor(Color.parseColor(currentMoodOrbHex)) }
+            }
+            jarvisGlOrbView.setMoodColorHex(currentMoodOrbHex)
+            if (cfg.deskHudMode && panelDeskHud.visibility != View.VISIBLE) {
+                panelDeskHud.visibility = View.VISIBLE
+            }
+            updateNativeTelemetryHeader()
         }
     }
 
@@ -563,20 +728,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateNativeTelemetryHeader() {
         val now = Date()
-        tvHudClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        tvHudDate.text = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        val shortDate = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+        tvHudClock.text = timeText
+        tvHudDate.text = shortDate
         val h = runtime.deviceController.getDeviceHealth()
         val nat = JarvisNativeEngine.readTelemetry()
         val netLabel = runtime.cloudAi.getNetworkStatusLabel()
         val ramAvail = if (nat.ramAvailMb > 0) nat.ramAvailMb else h.ramAvailMb
         val ramTotal = if (nat.ramTotalMb > 0) nat.ramTotalMb else h.ramTotalMb
         val ramUsed = (ramTotal - ramAvail).coerceAtLeast(0L)
+        val cfg = runtime.db.getConfig()
+        val mode = OsMode.fromId(cfg.osMode)
+        val radar = runCatching { runtime.radarEngine.getHardwareRadarJson() }.getOrNull()
+        val tempC = radar?.optDouble("batteryTempC", 32.0) ?: 32.0
+
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val dayFactor = when (hour) {
+            in 6..17 -> 0.85f
+            in 18..21 -> 0.45f
+            else -> 0.20f
+        }
+        jarvisGlOrbView.setDayWeatherFactor(dayFactor)
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.btnQuickOsModeCycle)?.text =
+            "MODE: ${mode.label}"
+        findViewById<TextView>(R.id.tvHudMoodPill)?.apply {
+            text = "MOOD: $currentMoodLabelHi"
+            runCatching { setTextColor(Color.parseColor(currentMoodOrbHex)) }
+        }
 
         tvHudSysTelemetry.text = "BAT ${h.batteryPct}%${if (h.isCharging) "+" else ""} | CPU ${nat.cpuPct}% | RAM ${ramAvail}MB | $netLabel"
         tvTileBattery.text = "${h.batteryPct}%${if (h.isCharging) " ⚡" else ""}"
         tvTileRam.text = if (ramTotal > 0) "${ramUsed}/${ramTotal}M" else "${ramAvail}MB"
         tvTileCpuNet.text = "${nat.cpuPct}% · $netLabel"
         tvTileDateOs.text = SimpleDateFormat("dd MMM yy", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+
+        findViewById<TextView>(R.id.tvDeskClock)?.text = timeText
+        findViewById<TextView>(R.id.tvDeskDate)?.text =
+            SimpleDateFormat("EEEE, dd MMM", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+        findViewById<TextView>(R.id.tvDeskBattery)?.text =
+            "⚡ ${if (h.isCharging) "CHARGING" else "BATTERY"} ${h.batteryPct}% · ${String.format(Locale.US, "%.1f", tempC)}°C"
+        findViewById<TextView>(R.id.tvDeskMood)?.apply {
+            text = "JARVIS OMEGA // ${mode.label} · $currentMoodLabelHi"
+            runCatching { setTextColor(Color.parseColor(currentMoodOrbHex)) }
+        }
         updateDaemonButtonLabel()
     }
 
@@ -899,9 +1094,53 @@ class MainActivity : AppCompatActivity() {
         }.getOrNull()
     }
 
+    fun shareOrPlayVideoPath(pathOrUri: String) {
+        val raw = pathOrUri.trim()
+        if (raw.isEmpty()) {
+            Toast.makeText(this, "पहले 3D वीडियो रेंडर करें।", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri: Uri? = if (raw.startsWith("content://")) {
+            Uri.parse(raw)
+        } else {
+            val file = File(raw)
+            if (!file.exists()) {
+                Toast.makeText(this, "वीडियो फ़ाइल उपलब्ध नहीं है: ${file.name}", Toast.LENGTH_SHORT).show()
+                return
+            }
+            runCatching {
+                androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            }.getOrNull()
+        }
+        if (uri == null) {
+            Toast.makeText(this, "वीडियो URI तैयार नहीं हो सका।", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/mp4")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "video/mp4"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(viewIntent, "Play or Share JARVIS 3D Video").apply {
+            putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(shareIntent))
+        }
+        runCatching { startActivity(chooser) }.onFailure {
+            runCatching { startActivity(Intent.createChooser(shareIntent, "Share JARVIS 3D Video")) }
+                .onFailure { err ->
+                    Toast.makeText(this, "वीडियो खोलने में समस्या: ${err.message}", Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         runtime.uiEventListener = null
+        runCatching { runtime.radarEngine.stopSensors() }
+        runCatching { runtime.owaspLab.stop() }
         locationListener?.let { l ->
             runCatching { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(l) }
         }

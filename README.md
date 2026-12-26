@@ -134,14 +134,16 @@ Inside **07 // Content & Animation Studio**:
 
 ---
 
-## 08 / Heavyweight All-in-One Master Android AI OS (`android_app/`) & Download Guide
+## 08 / Heavyweight All-in-One Master Android AI OS (`android_app/` — Omega-Prime) & Download Guide
 
-- **`android_app/`**: Multi-Language System-Level Android AI Operating System (`android:largeHeap="true"`, uncompressed `noCompress` model loading) combining Kotlin Native Launcher + C++ NDK/JNI + GLSL ES 3.0 + SQLite + Python FastAPI Cloud Super-Brain:
-  - **Offline LLM Brain**: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` via `llamacpp-kotlin` (`LlamaHelper`) with C++ GGUF header verification, plus custom `.gguf` import & Cloud Super-Brain (FastAPI / Gemini / OpenAI / Custom API + live web search).
-  - **Zero-Fail Hybrid Voice & Biometrics**: 1–2 min Hindi/Hinglish WAV sample recorder, ElevenLabs Instant Voice Cloning & XTTS-v2 streaming + natural barge-in, **Sherpa-ONNX Silero VAD + Whisper Tiny int8** offline STT + **Piper Neural (`hi_IN-rohan-medium` / `en_US-amy-low`)** offline TTS with instant automatic fallback to Android native `SpeechRecognizer` and `TextToSpeech` (`hi-IN` / `en-IN`), plus **Sherpa-ONNX `3DSpeaker`** speaker verification lock.
-  - **System-Level OS Core**: Default Home Launcher (`CATEGORY_HOME`), Material3 Holographic HUD + Searchable App Drawer (`PackageManager`), `JarvisAccessibilityEngine` (Home, Back, Recents, Notifications, Lock Screen, UI element auto-click), `JarvisOSDaemon` (`START_STICKY` draggable Floating Voice Orb), and Priority Level-1 `DeviceAutomationEngine` Hinglish OS command router.
-  - **C++ NDK & GLSL Shaders**: `jarvis_native.cpp` (`CMakeLists.txt` C++17 JNI) for fast audio PCM RMS DSP, Linux `/proc` CPU/RAM telemetry, and GGUF header validation paired with a 60 FPS OpenGL ES 3.0 Neural Arc-Reactor Orb shader (`assets/shaders/orb_shader.glsl`).
-  - **Vault, Vision & Security Guard**: Persistent SQLite Knowledge Vault, encrypted `EncryptedSharedPreferences`, PDF/TXT/Image-OCR (`PdfBox` + ML Kit), CameraX + ML Kit Vision Scanner, Hands-Free Iron Man Driving HUD, Phishing Link Guard, Intruder Device Admin Log, Secret Voice SOS, Termux `RUN_COMMAND` bridge, and LAN PC Sync Bridge (`python -m jarvis.mobile_bridge --host 0.0.0.0`).
+- **`android_app/`**: Modular Multi-Language System-Level Android AI Operating System (`android:largeHeap="true"`, uncompressed `noCompress` model loading) organized cleanly into Kotlin packages (`agents/`, `automation/`, `bridge/`, `core/`, `cyberlab/`, `data/`, `emotion/`, `llm/`, `model/`, `nativecore/`, `security/`, `ui/`, `videostudio/`, `vision/`, `voice/`) + C++ NDK/JNI + GLSL ES 3.0 + SQLite + Python FastAPI Cloud Super-Brain:
+  - **Authentic Indian Hindi Voice (`hi-IN`) & Emotion Engine**: `TextToSpeech` defaults explicitly to `Locale("hi", "IN")` (`en-IN` secondary, strictly excludes foreign accents), includes a Settings Accent Selector (`hi-IN`, `en-IN`, `en-GB` + Test Voice) and adaptive room-noise volume. `EmotionEngine` detects 6 live mood states in SQLite (`mood_logs`), dynamically adjusts voice tone/prosody, and shifts the 60 FPS GLSL Arc-Reactor Orb color (`#00E5FF` Cyan, `#FFB300` Gold, `#7C4DFF` Violet, `#FF3D00` Crimson) + HUD Mood pill.
+  - **Deep Hands-Free Automation & Multi-Step Chaining**: `DeviceAutomationEngine` + `JarvisAccessibilityEngine` support screen scroll (`Niche scroll karo`, `Next reel`, `Swipe left/right`), tap visible UI elements (`Skip ad`, `[text] par click karo`), Screenshot (`GLOBAL_ACTION_TAKE_SCREENSHOT`), Quick Settings, WhatsApp Smart Send, YouTube Play/Search, Media controls, Maps Navigation, Timer/Alarm, Brightness/Ringer, Speaker Call / Last Missed Call, and chained commands (`aur` / `and` / `phir` / `then`).
+  - **Autonomous OS Modes & Self-Evolving Skills**: Switch between `OS Core`, `Coder / Terminal`, and `Guardian / Security` modes, run Multi-Persona **Council Mode** (`Coder + Strategist + Critic`), teach SQLite `custom_skills` by voice (`"Naya skill banao: ..."`), and get Hindi Shift/Driving notification announcements (`JarvisNotificationService`) with `RemoteInput` reply & offline UPI SMS ledger tracking.
+  - **HUD UI Polish, Desk HUD & Survival Controls**: Window-inset safe header layout (`topHudHeader` & `bottomOsNavBar`), OLED pure-black Charging Desk HUD, synthesized sci-fi SFX + haptics, Quick Gesture Pad (`W` WhatsApp, `T` Torch, `C` Camera), Second Brain FTS5 note search + Hardware Thermal/Compass Radar + Focus Shield, Decoy Guest Mode, 1-word Protocols (`Stealth` / `Shift` / `Night`), and Zero-Network SOS Morse Torch Beacon.
+  - **Local Cybersecurity Practice Lab (`127.0.0.1:8088` Only)**: Embedded loopback-only educational OWASP sandbox (`LocalOwaspSandboxServer` for parameterized SQLi, XSS HTML-escape/CSP, IDOR, local CTF flags & XP rank) paired with offline `DefensiveCryptoAudit` (AES-256-GCM, SHA-256/MD5, Base64/Hex, JWT decoder, Password Entropy, and `PackageManager` permission/debuggable/allowBackup auditor).
+  - **3D Animation Video & Hindi Voice-Over Studio**: Voice-triggered `"3D animation video banao [idea]"` generates timed 9:16 scenes, synthesizes `hi-IN` WAV narration via `TextToSpeech.synthesizeToFile()`, renders vertical `720x1280` H.264 `.mp4` videos with Ken-Burns animation and captions via `MediaCodec` + `MediaMuxer`, and exports cleanly to `Movies/JARVIS_Studio/` with `FileProvider`-safe Play/Share.
+  - **Offline LLM Brain, C++ NDK & Vision**: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` via `llamacpp-kotlin`, Sherpa-ONNX Silero VAD + Whisper Tiny int8 STT + Piper Neural TTS + `3DSpeaker` Voice Biometrics Lock, `jarvis_native.cpp` C++17 JNI telemetry/DSP, CameraX + ML Kit Vision/OCR, Phishing Guard, Secret Voice SOS, Termux bridge, LAN PC Sync Bridge, and AES-256 encrypted backup/restore.
 - **`app.py` Mobile CSS**: Uses **Inter** typography and responsive `@media (max-width: 768px)` / `@media (max-width: 480px)` rules while keeping Streamlit bound to `127.0.0.1` ([.streamlit/config.toml](.streamlit/config.toml)).
 
 ### Build & Download Heavyweight `app-debug.apk` on GitHub Mobile (No PC / Android Studio Needed)
@@ -156,7 +158,7 @@ Inside **07 // Content & Animation Studio**:
 
 ## 09 / Python FastAPI Cloud Super-Brain (`cloud_brain/app.py`)
 
-Run the optional LAN/Cloud Super-Brain API server (thread-safe SQLite memory vault, chat history, voice macros, notes, CORS enabled, and graceful no-key local fallback when `GEMINI_API_KEY` is unset):
+Run the optional LAN/Cloud Super-Brain API server (thread-safe SQLite memory vault, chat history, voice macros, notes, `/studio/storyboard` 9:16 generator, CORS enabled, and graceful Devanagari Hindi no-key fallback when `GEMINI_API_KEY` is unset):
 
 ```bash
 export GEMINI_API_KEY="your-key-optional"
@@ -164,5 +166,4 @@ uvicorn cloud_brain.app:app --host 0.0.0.0 --port 8000
 ```
 
 Then select **Python FastAPI Cloud Brain** in the Android app's Brain settings and enter your server URL (e.g. `http://<your-pc-lan-ip>:8000` or `http://127.0.0.1:8000`).
-
 

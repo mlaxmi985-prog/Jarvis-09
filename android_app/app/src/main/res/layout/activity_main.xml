@@ -1,20 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootHudContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#04070D"
+    android:background="#04070D">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Top Live Native C++ System Telemetry Header -->
+    <!-- Top Live Native C++ System Telemetry Header (status-bar inset safe) -->
     <LinearLayout
+        android:id="@+id/topHudHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="#09111E"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
-        android:paddingTop="8dp"
+        android:paddingTop="10dp"
         android:paddingRight="12dp"
         android:paddingBottom="8dp">
 
@@ -54,7 +60,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="JARVIS // AI OS"
+                    android:text="JARVIS // OMEGA"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -74,13 +80,15 @@
             android:id="@+id/btnTopDaemonOrb"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="38dp"
             android:minWidth="0dp"
             android:paddingLeft="10dp"
+            android:paddingTop="4dp"
             android:paddingRight="10dp"
-            android:text="Orb Daemon"
+            android:paddingBottom="4dp"
+            android:maxLines="1"
+            android:text="Orb: OFF"
             android:textColor="#00F0FF"
             android:textSize="11sp"
             app:strokeColor="#00F0FF" />
@@ -139,12 +147,18 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDismissFirstLaunch"
+                                style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
-                                android:layout_height="30dp"
-                                android:background="@android:color/transparent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="38dp"
                                 android:minWidth="0dp"
+                                android:paddingLeft="10dp"
+                                android:paddingTop="4dp"
+                                android:paddingRight="10dp"
+                                android:paddingBottom="4dp"
+                                android:maxLines="1"
                                 android:text="Dismiss"
                                 android:textAllCaps="false"
                                 android:textColor="#88B5D8"
@@ -167,23 +181,31 @@
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnQuickMic"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="wrap_content"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="🎙️ Mic+Call"
+                                android:minHeight="40dp"
+                                android:paddingLeft="4dp"
+                                android:paddingTop="6dp"
+                                android:paddingRight="4dp"
+                                android:paddingBottom="6dp"
+                                android:maxLines="1"
+                                android:text="🎙️ Mic"
                                 android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnQuickOverlay"
                                 style="@style/Widget.Material3.Button.TonalButton"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="wrap_content"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
+                                android:minHeight="40dp"
+                                android:paddingLeft="4dp"
+                                android:paddingTop="6dp"
+                                android:paddingRight="4dp"
+                                android:paddingBottom="6dp"
+                                android:maxLines="1"
                                 android:text="🫧 Overlay"
                                 android:textSize="11sp" />
 
@@ -191,22 +213,104 @@
                                 android:id="@+id/btnQuickAcc"
                                 style="@style/Widget.Material3.Button.TonalButton"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
+                                android:minHeight="40dp"
+                                android:paddingLeft="4dp"
+                                android:paddingTop="6dp"
+                                android:paddingRight="4dp"
+                                android:paddingBottom="6dp"
+                                android:maxLines="1"
                                 android:text="♿ Access"
                                 android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Mood + OS Mode + Desk HUD Strip -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvHudMoodPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="#0B1829"
+                        android:fontFamily="monospace"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="4dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="4dp"
+                        android:text="MOOD: शांत / मित्रवत"
+                        android:textColor="#00E5FF"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnQuickOsModeCycle"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:minHeight="32dp"
+                        android:minWidth="0dp"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="2dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="2dp"
+                        android:maxLines="1"
+                        android:text="MODE: OS CORE"
+                        android:textColor="#7DD3FC"
+                        android:textSize="10sp"
+                        app:strokeColor="#1B3D60" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGesturePadOpen"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:minHeight="32dp"
+                        android:minWidth="0dp"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="2dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="2dp"
+                        android:maxLines="1"
+                        android:text="✍️ Pad"
+                        android:textSize="10sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDeskHudToggle"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="32dp"
+                        android:minWidth="0dp"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="2dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="2dp"
+                        android:maxLines="1"
+                        android:text="🌙 Desk"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
                 <!-- 60 FPS OpenGL ES 3.0 Neural Arc-Reactor Shader Orb -->
                 <com.jarvis.mobile.ui.JarvisOrbGLView
                     android:id="@+id/jarvisGlOrbView"
-                    android:layout_width="215dp"
-                    android:layout_height="215dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_width="205dp"
+                    android:layout_height="205dp"
+                    android:layout_marginTop="2dp"
                     android:layout_marginBottom="4dp" />
 
                 <TextView
@@ -214,7 +318,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="TAP ORB TO TALK // SHERPA-ONNX + NATIVE READY"
+                    android:text="TAP ORB TO TALK // hi-IN + SHERPA READY"
                     android:textColor="#00F0FF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -238,10 +342,15 @@
                         android:id="@+id/btnHudStopVoice"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
+                        android:minHeight="38dp"
+                        android:minWidth="0dp"
+                        android:paddingLeft="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingRight="12dp"
+                        android:paddingBottom="4dp"
+                        android:maxLines="1"
                         android:text="⏹ Stop"
                         android:textColor="#FF6B6B"
                         android:textSize="11sp"
@@ -728,8 +837,10 @@
 
     <!-- Bottom 4-Tab Material3 OS Navigation Bar -->
     <LinearLayout
+        android:id="@+id/bottomOsNavBar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
         android:background="#080E18"
         android:orientation="horizontal"
         android:padding="4dp">
@@ -738,13 +849,15 @@
             android:id="@+id/navHudBtn"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="44dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingLeft="4dp"
             android:paddingRight="4dp"
+            android:maxLines="1"
             android:text="⚡ HUD"
             android:textSize="11sp" />
 
@@ -752,13 +865,15 @@
             android:id="@+id/navAppsBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="44dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingLeft="4dp"
             android:paddingRight="4dp"
+            android:maxLines="1"
             android:text="📱 APPS"
             android:textSize="11sp" />
 
@@ -766,13 +881,15 @@
             android:id="@+id/navSuiteBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="44dp"
             android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingLeft="4dp"
             android:paddingRight="4dp"
+            android:maxLines="1"
             android:text="🧠 SUITE"
             android:textSize="11sp" />
 
@@ -780,13 +897,127 @@
             android:id="@+id/navSetupBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="44dp"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingLeft="4dp"
             android:paddingRight="4dp"
+            android:maxLines="1"
             android:text="🔐 SETUP"
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
+
+    <!-- OLED Pure-Black Charging Desk HUD Overlay -->
+    <LinearLayout
+        android:id="@+id/panelDeskHud"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvDeskClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="00:00"
+            android:textColor="#00E5FF"
+            android:textSize="54sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvDeskDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:text="SATURDAY, 26 DEC"
+            android:textColor="#7DD3FC"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tvDeskBattery"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="monospace"
+            android:text="⚡ CHARGING --% · 32°C"
+            android:textColor="#4ADE80"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/tvDeskMood"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="monospace"
+            android:text="JARVIS OMEGA // STANDBY"
+            android:textColor="#FFB300"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDeskOrbTalk"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:minHeight="44dp"
+                android:text="🎙️ Voice" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCloseDeskHud"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:text="Exit Desk HUD"
+                android:textColor="#88B5D8" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Quick Gesture-Draw Pad Overlay (W / T / C) -->
+    <LinearLayout
+        android:id="@+id/panelGesturePad"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E603060C"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="18dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Quick Gesture Pad (W: WhatsApp · T: Torch · C: Camera)"
+            android:textColor="#00E5FF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <com.jarvis.mobile.ui.GestureDrawPadView
+            android:id="@+id/gestureDrawPadView"
+            android:layout_width="match_parent"
+            android:layout_height="320dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCloseGesturePad"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="42dp"
+            android:text="Close Pad" />
+    </LinearLayout>
+</FrameLayout>

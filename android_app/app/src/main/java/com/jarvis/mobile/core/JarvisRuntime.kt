@@ -6,20 +6,30 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.jarvis.mobile.JarvisApplication
 import com.jarvis.mobile.MainActivity
+import com.jarvis.mobile.agents.AutonomousAgentEngine
+import com.jarvis.mobile.agents.CustomSkillEngine
+import com.jarvis.mobile.agents.MultiAgentCouncilEngine
+import com.jarvis.mobile.agents.OsMode
 import com.jarvis.mobile.automation.DeviceAutomationEngine
 import com.jarvis.mobile.automation.DeviceController
 import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.MacroEngine
+import com.jarvis.mobile.automation.ParsedDeviceAction
 import com.jarvis.mobile.automation.SosManager
 import com.jarvis.mobile.bridge.PcSyncBridge
+import com.jarvis.mobile.cyberlab.LocalOwaspSandboxServer
 import com.jarvis.mobile.data.BackupManager
 import com.jarvis.mobile.data.JarvisDatabase
 import com.jarvis.mobile.docs.DocumentBrain
+import com.jarvis.mobile.emotion.EmotionAnalysis
+import com.jarvis.mobile.emotion.EmotionEngine
+import com.jarvis.mobile.emotion.JarvisMood
 import com.jarvis.mobile.llm.CloudAiEngine
 import com.jarvis.mobile.llm.HybridBrainRouter
 import com.jarvis.mobile.llm.LocalLlmEngine
 import com.jarvis.mobile.model.BrainMode
 import com.jarvis.mobile.translate.LiveTranslator
+import com.jarvis.mobile.videostudio.JarvisVideoStudioEngine
 import com.jarvis.mobile.voice.CloudVoiceEngine
 import com.jarvis.mobile.voice.OfflineVoiceEngine
 import com.jarvis.mobile.voice.VoiceBiometricsManager
@@ -32,8 +42,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Central coordinator binding Brain, Dual Voice (Sherpa-ONNX + Native fallback), Continuous Hands-Free loop,
- * Biometrics, Docs, Hinglish DeviceAutomationEngine, Call/SMS Auto-Pilot, SOS, Translator, and PC Bridge.
+ * Modular Omega-Prime Runtime Coordinator using lazy initialization so heavy subsystems
+ * (VideoStudio, Council Agents, CyberLab Server, Sensor Radar) only allocate when invoked.
  */
 class JarvisRuntime private constructor(private val appContext: Context) {
 
@@ -49,6 +59,13 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     val deviceController = DeviceController(appContext, db)
     val sosManager = SosManager(appContext, db)
     val translator = LiveTranslator(brainRouter)
+
+    // Lazy modular subsystems for fast boot and low baseline RAM
+    val radarEngine: DeviceRadarEngine by lazy { DeviceRadarEngine(appContext) }
+    val survivalEngine: SurvivalSecurityEngine by lazy { SurvivalSecurityEngine(appContext, db, deviceController) }
+    val councilEngine: MultiAgentCouncilEngine by lazy { MultiAgentCouncilEngine(db, brainRouter, cloudAi, localLlm) }
+    val owaspLab: LocalOwaspSandboxServer by lazy { LocalOwaspSandboxServer(8088) }
+    val videoStudio: JarvisVideoStudioEngine by lazy { JarvisVideoStudioEngine(appContext, offlineVoice, cloudAi) }
 
     @Volatile
     var latestVisionOcr: String = ""
@@ -66,7 +83,13 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     var manualVoiceStopRequested: Boolean = false
 
     @Volatile
+    var preferAppLaunchOnNextVoice: Boolean = false
+
+    @Volatile
     var latestOrbLevel: Int = 0
+
+    @Volatile
+    var latestEmotion: EmotionAnalysis = EmotionAnalysis(JarvisMood.CALM_FRIENDLY, 75, "Baseline")
 
     @Volatile
     var overlayStatusCallback: ((status: String) -> Unit)? = null
@@ -82,7 +105,8 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     }
 
     fun prewarmVoiceEngines() {
-        offlineVoice.prewarmAsync(db.getConfig().sttLanguage)
+        val cfg = db.getConfig()
+        offlineVoice.prewarmAsync(cfg.voiceAccent)
     }
 
     fun emitUi(event: String, jsonPayload: String) {
@@ -102,6 +126,11 @@ class JarvisRuntime private constructor(private val appContext: Context) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val cfg = db.getConfig()
+        val emotion = latestEmotion
+        val rate = emotion.accentModulatedRate(cfg.voiceAccent)
+        val pitch = emotion.accentModulatedPitch(cfg.voiceAccent)
+        val volScale = OfflineVoiceEngine.computeAdaptiveVolume(latestOrbLevel)
+
         scope.launch {
             emitUi("speaking_state", JSONObject().put("speaking", true).toString())
             val samplePath = db.getVoiceSamplePath()
@@ -109,9 +138,10 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             val result = when (cfg.voiceProvider.lowercase()) {
                 "elevenlabs", "xtts" -> {
                     val cRes = cloudVoice.speakCloned(cfg, clean, sampleFile)
-                    if (cRes.isSuccess) cRes else offlineVoice.speakOffline(clean, cfg.sttLanguage)
+                    if (cRes.isSuccess) cRes
+                    else offlineVoice.speakOffline(clean, cfg.voiceAccent, rate, pitch, volScale)
                 }
-                else -> offlineVoice.speakOffline(clean, cfg.sttLanguage)
+                else -> offlineVoice.speakOffline(clean, cfg.voiceAccent, rate, pitch, volScale)
             }
             emitUi(
                 "speaking_state",
@@ -120,7 +150,6 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                     .put("engine", result.getOrElse { it.message ?: "tts_error" })
                     .toString()
             )
-            // Resume hands-free listening cleanly after speaking finishes when Continuous Mode is ON
             if (allowContinuousResume && cfg.continuousHandsFree && !manualVoiceStopRequested && !offlineVoice.isListening) {
                 delay(450L)
                 if (db.getConfig().continuousHandsFree && !manualVoiceStopRequested && !offlineVoice.isListening) {
@@ -133,9 +162,9 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     fun startVoiceListening() {
         manualVoiceStopRequested = false
         val cfg = db.getConfig()
-        overlayStatusCallback?.invoke("Listening...")
+        overlayStatusCallback?.invoke("सुन रहा हूँ...")
         offlineVoice.startListening(
-            languageCode = cfg.sttLanguage,
+            languageCode = cfg.voiceAccent,
             continuousMode = cfg.continuousHandsFree,
             bargeInStopCallback = {
                 if (cfg.bargeInEnabled) {
@@ -153,7 +182,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             onFinal = { text, audioFloats ->
                 emitUi("stt_final", JSONObject().put("text", text).toString())
                 emitUi("listening_state", JSONObject().put("listening", offlineVoice.isListening).toString())
-                overlayStatusCallback?.invoke("Heard: $text")
+                overlayStatusCallback?.invoke(text)
                 scope.launch {
                     handleVoiceUtterance(text, audioFloats)
                 }
@@ -184,7 +213,10 @@ class JarvisRuntime private constructor(private val appContext: Context) {
         val cfg = db.getConfig()
         val lower = utterance.trim().lowercase()
 
-        // 1. Secret Voice SOS Trigger (always prioritized, even offline)
+        // Update EmotionEngine live & notify HUD Orb color + MOOD pill
+        updateEmotionState(utterance)
+
+        // 1. Secret Voice SOS Trigger
         val sosPhrase = cfg.secretSosPhrase.trim().lowercase()
         if (sosPhrase.isNotBlank() && lower.contains(sosPhrase)) {
             val detail = sosManager.triggerSilentSos("Matched secret voice phrase")
@@ -193,11 +225,24 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             return
         }
 
-        // 2. Teach new no-code voice macro dynamically
+        // 2. Self-Evolving Skill Creation ("Naya skill banao: jab main ... boloon toh ... karo")
+        val newSkill = CustomSkillEngine.parseNewSkillCommand(utterance)
+        if (newSkill != null) {
+            db.upsertCustomSkill(newSkill.triggerPhrase, newSkill.actionsJson())
+            val reply = "जी बॉस, नया वॉइस स्किल '${newSkill.triggerPhrase}' सीख लिया है और सेव कर दिया है।"
+            db.addChatMessage("user", utterance, "voice", cfg.expertMode)
+            db.addChatMessage("assistant", reply, "CustomSkillEngine", cfg.expertMode)
+            emitUi("chat_reply", JSONObject().put("text", reply).put("engine", "CustomSkillEngine").toString())
+            emitUi("state_refresh", "{}")
+            speakHuman(reply)
+            return
+        }
+
+        // 3. Teach legacy macro
         val taughtMacro = MacroEngine.parseVoiceMacro(utterance)
         if (taughtMacro != null) {
             db.saveMacro(taughtMacro.triggerPhrase, taughtMacro.description, taughtMacro.actionsJson, true)
-            val reply = "Samajh gaya! Naya voice macro '${taughtMacro.triggerPhrase}' save kar diya hai."
+            val reply = "जी बॉस, नया मैक्रो '${taughtMacro.triggerPhrase}' सेव कर दिया है।"
             db.addChatMessage("user", utterance, "voice", cfg.expertMode)
             db.addChatMessage("assistant", reply, "MacroBuilder", cfg.expertMode)
             emitUi("chat_reply", JSONObject().put("text", reply).put("engine", "MacroBuilder").toString())
@@ -205,7 +250,64 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             return
         }
 
-        // 3. Match saved voice macro trigger phrase
+        // 4. General command / chat with App Drawer launch guard
+        val drawerVoiceMode = preferAppLaunchOnNextVoice
+        preferAppLaunchOnNextVoice = false
+        if (drawerVoiceMode && DeviceAutomationEngine.parseCommand(utterance) == null) {
+            handleCommandOrChat("open $utterance", speakReply = true, fromVoice = true, samples = audioSamples)
+            return
+        }
+        handleCommandOrChat(utterance, speakReply = true, fromVoice = true, samples = audioSamples)
+    }
+
+    private fun updateEmotionState(text: String) {
+        val analysis = EmotionEngine.analyze(text, latestOrbLevel)
+        latestEmotion = analysis
+        db.addMoodLog(analysis.mood.id, analysis.confidenceScore, text.take(120))
+        emitUi(
+            "emotion_updated",
+            JSONObject()
+                .put("moodId", analysis.mood.id)
+                .put("labelHi", analysis.mood.labelHi)
+                .put("orbHex", analysis.mood.orbHex)
+                .put("confidence", analysis.confidenceScore)
+                .toString()
+        )
+    }
+
+    suspend fun handleCommandOrChat(
+        input: String,
+        speakReply: Boolean,
+        fromVoice: Boolean,
+        multiAgent: Boolean = false,
+        overrideMode: BrainMode? = null,
+        samples: FloatArray = FloatArray(0)
+    ) {
+        val cfg = db.getConfig()
+        val lower = input.trim().lowercase()
+        updateEmotionState(input)
+
+        // HIGHEST PRIORITY: Self-Evolving Custom Skills in SQLite
+        val matchedSkill = CustomSkillEngine.matchSkill(input, db.listCustomSkills())
+        if (matchedSkill != null) {
+            val (skill, actionStrings) = matchedSkill
+            db.incrementSkillUsage(skill.id)
+            val goalRes = AutonomousAgentEngine.executeVerifiedLoop(actionStrings.joinToString(" aur ")) { step ->
+                val parsed = DeviceAutomationEngine.parseCommand(step)
+                if (parsed != null) {
+                    val res = DeviceAutomationEngine.execute(appContext, db, deviceController, parsed)
+                    true to res.hindiConfirmation
+                } else {
+                    false to step
+                }
+            }
+            emitUi("chat_reply", JSONObject().put("text", goalRes.summaryHi).put("engine", "Skill:${skill.triggerPhrase}").toString())
+            overlayStatusCallback?.invoke(goalRes.summaryHi)
+            if (speakReply) speakHuman(goalRes.summaryHi)
+            return
+        }
+
+        // Priority 0b: Saved Voice Macros
         val matchingMacro = db.listMacros().firstOrNull { m ->
             m.enabled && m.triggerPhrase.isNotBlank() && lower.contains(m.triggerPhrase.lowercase())
         }
@@ -218,77 +320,90 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                     scope.launch { handleCommandOrChat(subCmd, speakReply = true, fromVoice = true, samples = audioSamples) }
                 }
             )
-            val reply = "Macro '${matchingMacro.triggerPhrase}' chala diya: ${actionResults.joinToString("; ")}"
+            val reply = "जी बॉस, मैक्रो '${matchingMacro.triggerPhrase}' चला दिया है: ${actionResults.joinToString("; ")}"
             emitUi("chat_reply", JSONObject().put("text", reply).put("engine", "MacroEngine").toString())
             return
         }
 
-        // 4. General command / chat with instant Hinglish/English DeviceAutomationEngine & optional biometrics
-        val drawerVoiceMode = preferAppLaunchOnNextVoice
-        preferAppLaunchOnNextVoice = false
-        if (drawerVoiceMode && DeviceAutomationEngine.parseCommand(utterance) == null) {
-            handleCommandOrChat("open $utterance", speakReply = true, fromVoice = true, samples = audioSamples)
+        // Priority 0c: Voice Idea Saver ("Idea note karo ..." / "Save note ...")
+        if (lower.startsWith("idea note") || lower.startsWith("save idea") || lower.startsWith("नोट सेव")) {
+            val body = input.substringAfter(":").ifBlank { input }.trim()
+            val cat = SecondBrainFts.categorizeIdea(body)
+            db.addVaultNote(cat, body.take(40), body, cat)
+            val reply = "जी बॉस, आपका आइडिया '$cat' श्रेणी में सेकंड ब्रेन वॉल्ट में सेव कर लिया है।"
+            emitUi("chat_reply", JSONObject().put("text", reply).put("engine", "SecondBrain").toString())
+            emitUi("state_refresh", "{}")
+            if (speakReply) speakHuman(reply)
             return
         }
-        handleCommandOrChat(utterance, speakReply = true, fromVoice = true, samples = audioSamples)
-    }
 
-    @Volatile
-    var preferAppLaunchOnNextVoice: Boolean = false
-
-    suspend fun handleCommandOrChat(
-        input: String,
-        speakReply: Boolean,
-        fromVoice: Boolean,
-        multiAgent: Boolean = false,
-        overrideMode: BrainMode? = null,
-        samples: FloatArray = FloatArray(0)
-    ) {
-        val cfg = db.getConfig()
-        val lower = input.trim().lowercase()
-
-        // 1. Parse Hinglish/English OS-level Device Automation commands BEFORE sending to LLM
-        val parsedAction = DeviceAutomationEngine.parseCommand(input)
-        if (parsedAction != null) {
-            // Check Voice Biometric Lock if configured and audio sample came from Mic
-            val needBio = cfg.biometricLockEnabled && fromVoice && samples.isNotEmpty() &&
-                (parsedAction is com.jarvis.mobile.automation.ParsedDeviceAction.SendSms || looksSensitiveDeviceAction(lower))
-            if (needBio) {
+        // Priority 1: Single & Chained Local Device Automation (Level 1)
+        val chainedActions = DeviceAutomationEngine.parseChainedCommands(input)
+        if (chainedActions.isNotEmpty()) {
+            val needsBio = cfg.biometricLockEnabled && fromVoice && samples.isNotEmpty() &&
+                (chainedActions.any { it is ParsedDeviceAction.SendSms } || looksSensitiveDeviceAction(lower))
+            if (needsBio) {
                 val (ok, reason) = biometrics.verifyOwnerSamples(samples, 16000, cfg.biometricThreshold)
                 if (!ok) {
                     db.addSecurityEvent("BIOMETRIC_BLOCK", "Blocked voice action ('$input'): $reason", "warning")
-                    val blockedMsg = "Voice verification fail hui ($reason) — sensitive command block kar diya gaya hai."
+                    val blockedMsg = "वॉइस वेरिफिकेशन फ़ेल हुआ ($reason)—सुरक्षा के लिए कमांड रोका गया है।"
                     emitUi("chat_reply", JSONObject().put("text", blockedMsg).put("engine", "VoiceLock").toString())
                     if (speakReply) speakHuman(blockedMsg)
                     return
                 }
             }
-            val result = DeviceAutomationEngine.execute(appContext, db, deviceController, parsedAction)
+
+            val result = DeviceAutomationEngine.executeChain(appContext, db, deviceController, chainedActions)
+            var finalReply = result.hindiConfirmation
+
+            result.launchedProtocol?.let { proto ->
+                finalReply = survivalEngine.applyProtocol(proto)
+                emitUi("protocol_changed", JSONObject().put("protocol", proto).toString())
+                emitUi("state_refresh", "{}")
+            }
+
+            result.launchedVideoIdea?.let { idea ->
+                emitUi("brain_progress", JSONObject().put("status", "3D वीडियो बन रहा है...").toString())
+                val vidRes = videoStudio.produceFull9x16Video(idea, cfg.fastApiServerUrl, cfg.voiceAccent) { prog ->
+                    emitUi("brain_progress", JSONObject().put("status", prog).toString())
+                }
+                finalReply = vidRes.fold(
+                    onSuccess = { v ->
+                        db.addVideoProject(v.title, idea, JarvisVideoStudioEngine.serializeScenesJson(v.scenes), v.mp4File.absolutePath)
+                        emitUi("video_rendered", JSONObject().put("path", v.mp4File.absolutePath).put("uri", v.savedGalleryUri).toString())
+                        "जी बॉस, '${v.title}' का 3D 9:16 वीडियो व हिंदी वॉइसओवर तैयार हो गया है (${v.scenes.size} सीन) और Movies/JARVIS_Studio में सेव है।"
+                    },
+                    onFailure = { err ->
+                        val fallbackScenes = JarvisVideoStudioEngine.buildDefaultScenes(idea)
+                        db.addVideoProject(idea.take(40), idea, JarvisVideoStudioEngine.serializeScenesJson(fallbackScenes), "")
+                        "जी बॉस, स्क्रिप्ट तैयार है (3 सीन); वीडियो एनकोडर नोट: ${err.message}"
+                    }
+                )
+                emitUi("state_refresh", "{}")
+            }
+
             db.addChatMessage("user", input, if (fromVoice) "voice" else "command", cfg.expertMode)
-            db.addChatMessage("assistant", result.hinglishConfirmation, "DeviceAutomationEngine", cfg.expertMode)
-            emitUi(
-                "chat_reply",
-                JSONObject().put("text", result.hinglishConfirmation).put("engine", "DeviceAutomationEngine").toString()
-            )
-            overlayStatusCallback?.invoke(result.hinglishConfirmation)
-            if (speakReply) speakHuman(result.hinglishConfirmation)
+            db.addChatMessage("assistant", finalReply, "DeviceAutomationEngine", cfg.expertMode)
+            emitUi("chat_reply", JSONObject().put("text", finalReply).put("engine", "DeviceAutomationEngine").toString())
+            overlayStatusCallback?.invoke(finalReply)
+            if (speakReply) speakHuman(finalReply)
             return
         }
 
-        // Sensitive actions gated by Voice Biometrics Lock when enabled
+        // Sensitive actions gated by Voice Biometrics Lock
         val isSensitive = looksSensitiveDeviceAction(lower)
         if (isSensitive && cfg.biometricLockEnabled && fromVoice && samples.isNotEmpty()) {
             val (ok, reason) = biometrics.verifyOwnerSamples(samples, 16000, cfg.biometricThreshold)
             if (!ok) {
                 db.addSecurityEvent("BIOMETRIC_BLOCK", "Blocked sensitive voice command ('$input'): $reason", "warning")
-                val blockedMsg = "Voice verification fail hui ($reason) — sensitive command block kar diya gaya hai."
+                val blockedMsg = "वॉइस वेरिफिकेशन फ़ेल हुआ ($reason)—संवेदनशील कमांड रोक दिया गया है।"
                 emitUi("chat_reply", JSONObject().put("text", blockedMsg).put("engine", "VoiceLock").toString())
                 if (speakReply) speakHuman(blockedMsg)
                 return
             }
         }
 
-        // Secondary direct developer/screen helpers
+        // Direct Developer / Screen Helpers / Autonomous Goal
         val directResult = tryExecuteDirectDeviceCommand(lower, input)
         if (directResult != null) {
             db.addChatMessage("user", input, "command", cfg.expertMode)
@@ -299,22 +414,51 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             return
         }
 
-        val health = deviceController.getDeviceHealth()
-        if (health.batteryPct in 1..cfg.proactiveLowBatteryPct && !health.isCharging) {
-            emitUi("toast", JSONObject().put("message", "Battery ${health.batteryPct}% hai — Power Saver routine suggest hai.").toString())
+        // Council Mode ("council:" or multiAgent)
+        if (lower.startsWith("council:")) {
+            val q = input.substringAfter(":").trim()
+            val councilOut = councilEngine.runCouncil(q) { p ->
+                emitUi("brain_progress", JSONObject().put("status", p).toString())
+            }
+            emitUi("chat_reply", JSONObject().put("text", councilOut).put("engine", "Council(3-Persona)").toString())
+            if (speakReply) speakHuman("जी बॉस, काउंसिल के तीनों विशेषज्ञों ने विश्लेषण तैयार कर दिया है।")
+            return
         }
 
-        val enrichedPrompt = if (latestVisionOcr.isNotBlank() && (lower.contains("camera") || lower.contains("photo") || lower.contains("bill") || lower.contains("scan") || lower.contains("image"))) {
-            "$input\n\n[Latest Camera/Vision OCR]: $latestVisionOcr\n[Labels]: $latestVisionLabels"
-        } else input
+        // Proactive low-battery & Desk HUD notice
+        val health = deviceController.getDeviceHealth()
+        if (health.batteryPct in 1..cfg.proactiveLowBatteryPct && !health.isCharging) {
+            emitUi("toast", JSONObject().put("message", "बैटरी ${health.batteryPct}% है — पावर सेवर सलाह दी जाती है।").toString())
+        }
 
+        // Inject FTS Second Brain notes + Vision OCR + Emotion warmth hint
+        val ftsHits = SecondBrainFts.rankFtsMatches(db.listVaultNotes(60), input, limit = 3)
+        val ftsSnippet = if (ftsHits.isNotEmpty()) {
+            "\n[Second Brain FTS Notes]\n" + ftsHits.joinToString("\n") { "- ${it.title} (${it.category}): ${it.content.take(180)}" }
+        } else ""
+
+        val enrichedPrompt = buildString {
+            append(input)
+            if (ftsSnippet.isNotBlank()) append(ftsSnippet)
+            if (latestVisionOcr.isNotBlank() && (lower.contains("camera") || lower.contains("photo") || lower.contains("bill") || lower.contains("scan") || lower.contains("image"))) {
+                append("\n\n[Latest Camera/Vision OCR]: $latestVisionOcr\n[Labels]: $latestVisionLabels")
+            }
+        }
+
+        val moodHint = "${latestEmotion.mood.labelHi} (${latestEmotion.reason})"
         val resp = brainRouter.ask(
             userPrompt = enrichedPrompt,
             overrideMode = overrideMode,
             multiAgent = multiAgent,
+            moodHint = moodHint,
             onProgress = { msg -> emitUi("brain_progress", JSONObject().put("status", msg).toString()) },
             onToken = { tok -> emitUi("brain_token", JSONObject().put("token", tok).toString()) }
         )
+
+        val warmth = latestEmotion.mood.warmthPrefixHi
+        val spokenText = if (cfg.voiceAccent == "hi-IN" && warmth.isNotBlank() && !resp.text.startsWith(warmth)) {
+            "$warmth ${resp.text}"
+        } else resp.text
 
         emitUi(
             "chat_reply",
@@ -323,9 +467,11 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                 .put("engine", resp.engineUsed)
                 .put("webUsed", resp.webUsed)
                 .put("docUsed", resp.docUsed)
+                .put("mood", latestEmotion.mood.labelHi)
                 .toString()
         )
-        if (speakReply) speakHuman(resp.text)
+        overlayStatusCallback?.invoke(resp.text.take(160))
+        if (speakReply) speakHuman(spokenText)
     }
 
     private fun tryExecuteDirectDeviceCommand(lower: String, raw: String): String? {
@@ -338,10 +484,18 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                 val svc = JarvisAccessibilityEngine.currentInstance()
                 val text = svc?.captureCurrentScreenText().orEmpty()
                 if (text.isBlank()) {
-                    "Screen Reader service enable karein (Permissions Setup) taki main current screen padh sakun."
+                    "जी बॉस, स्क्रीन पढ़ने के लिए Accessibility चालू करें।"
                 } else {
-                    "Screen text captured (${text.length} chars):\n${text.take(600)}"
+                    "स्क्रीन टेक्स्ट (${text.length} अक्षर):\n${text.take(600)}"
                 }
+            }
+            lower.startsWith("goal:") -> {
+                val goalText = raw.substringAfter(":").trim()
+                AutonomousAgentEngine.executeVerifiedLoop(goalText) { step ->
+                    val parsed = DeviceAutomationEngine.parseCommand(step)
+                    if (parsed != null) true to DeviceAutomationEngine.execute(appContext, db, deviceController, parsed).hindiConfirmation
+                    else false to step
+                }.summaryHi
             }
             else -> null
         }

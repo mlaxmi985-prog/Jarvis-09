@@ -114,10 +114,66 @@ data class DocumentRecord(
     val timestampMs: Long
 )
 
+data class MoodLogEntry(
+    val id: Long = 0,
+    val mood: String,
+    val confidenceScore: Int,
+    val note: String,
+    val timestampMs: Long
+)
+
+data class CustomSkillEntry(
+    val id: Long = 0,
+    val triggerPhrase: String,
+    val actionsJson: String,
+    val enabled: Boolean = true,
+    val usageCount: Int = 0,
+    val timestampMs: Long = System.currentTimeMillis()
+)
+
+data class VaultNoteEntry(
+    val id: Long = 0,
+    val category: String, // coding, video, tasks, general
+    val title: String,
+    val content: String,
+    val tags: String,
+    val timestampMs: Long = System.currentTimeMillis()
+)
+
+data class UpiLedgerEntry(
+    val id: Long = 0,
+    val kind: String, // credit, debit
+    val amount: Double,
+    val merchant: String,
+    val category: String,
+    val rawSms: String,
+    val timestampMs: Long = System.currentTimeMillis()
+)
+
+data class CyberProgressEntry(
+    val id: Long = 0,
+    val challengeId: String,
+    val rankTitle: String,
+    val xp: Int,
+    val solvedAtMs: Long = System.currentTimeMillis()
+)
+
+data class VideoStudioProject(
+    val id: Long = 0,
+    val title: String,
+    val topic: String,
+    val scriptJson: String,
+    val mp4Path: String,
+    val timestampMs: Long = System.currentTimeMillis()
+)
+
 data class ApiAndPersonaConfig(
     val userName: String = "Boss",
     val brainMode: String = "auto",
     val expertMode: String = "tutor",
+    val osMode: String = "os_core", // os_core, coder, guardian
+    val activeProtocol: String = "normal", // normal, stealth, shift, night
+    val voiceAccent: String = "hi-IN", // hi-IN, en-IN, en-GB
     val onlineProvider: String = "gemini", // fastapi, gemini, openai, custom
     val fastApiServerUrl: String = "http://127.0.0.1:8000",
     val geminiApiKey: String = "",
@@ -137,6 +193,9 @@ data class ApiAndPersonaConfig(
     val bargeInEnabled: Boolean = true,
     val biometricLockEnabled: Boolean = false,
     val biometricThreshold: Float = 0.42f,
+    val decoyGuestMode: Boolean = false,
+    val deskHudMode: Boolean = false,
+    val liveSubtitleOverlay: Boolean = false,
     val autoAttendCalls: Boolean = false,
     val whatsAppAutoPilot: Boolean = false,
     val phishingGuardEnabled: Boolean = true,
@@ -145,5 +204,7 @@ data class ApiAndPersonaConfig(
     val proactiveLowBatteryPct: Int = 18,
     val pcBridgeWsUrl: String = "ws://192.168.1.100:8765",
     val streamlitUrl: String = "http://192.168.1.100:8501",
+    val smartHomeBridgeUrl: String = "",
+    val geofenceHomeSsid: String = "",
     val dailyRoutineSummary: String = ""
 )

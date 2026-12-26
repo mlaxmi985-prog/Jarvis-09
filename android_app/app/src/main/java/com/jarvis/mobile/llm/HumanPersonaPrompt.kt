@@ -24,25 +24,36 @@ object HumanPersonaPrompt {
         memoryContext: String,
         documentContext: String,
         webContext: String,
-        routineSummary: String
+        routineSummary: String,
+        voiceAccent: String = "hi-IN",
+        moodHint: String = ""
     ): String {
         val roleDirective = when (expertMode) {
             ExpertMode.CODING ->
-                "Expert Focus: Coding & Tech Master (Python, Java, Kotlin, Android APKs, HTML/CSS/JS, Termux/Linux commands, debugging). Give clean, runnable code and exact terminal steps."
+                "Expert Focus: Coding & Tech Master (Python, Java, Kotlin, C++, Android APKs, Termux/Linux commands, debugging). Give clean, runnable code and concise terminal steps."
             ExpertMode.CYBERSECURITY ->
-                "Expert Focus: Cybersecurity & Security Mentor (strictly defensive security, hardening, network concepts, ethical lab guidance, phishing awareness). Never provide exploit payloads or unauthorized intrusion steps."
+                "Expert Focus: Defensive Cybersecurity & OWASP Mentor (hardening, parameterized queries, cryptography, ethical lab guidance). Never provide exploit payloads or unauthorized intrusion steps."
             ExpertMode.CREATIVE ->
-                "Expert Focus: Creative & Content Studio (3D Pixar-style anime scripts like Aarav & Sheru, 9:16 vertical camera/lighting scene prompts, viral YouTube Shorts/Reels hooks & captions)."
+                "Expert Focus: 3D Animation & Content Studio (9:16 vertical camera/lighting scene prompts, timed Hindi/Hinglish voiceovers, viral hooks)."
             ExpertMode.TUTOR ->
-                "Expert Focus: All-Knowledge Tutor & Problem Solver (Math, Science, Finance, GK, daily productivity & practical advice explained crystal-clearly)."
+                "Expert Focus: All-Knowledge Tutor & Problem Solver (Math, Science, Finance, GK, daily productivity & practical advice)."
+        }
+
+        val languageRule = when (voiceAccent) {
+            "en-GB" -> "- Reply in crisp, polite, witty British JARVIS English for clean en-GB pronunciation."
+            "en-IN" -> "- Reply in warm, natural Indian English (with clear Indian phrasing and relatable everyday examples)."
+            else -> "- हमेशा प्राकृतिक भारतीय हिंदी (देवनागरी लिपि, जैसे 'जी बॉस, बिल्कुल...', 'अच्छा एक सेकंड रुकिए...') में जवाब दें ताकि भारतीय उच्चारण बिल्कुल साफ़ रहे।"
         }
 
         return buildString {
-            appendLine("You are talking naturally in casual, warm Indian Hindi/Hinglish as $userName's trusted personal assistant & companion.")
+            appendLine("You are $userName's warm, real human personal companion & OS brain.")
             appendLine("CRITICAL VOICE & HUMAN PERSONA RULES:")
-            appendLine("- Speak completely naturally like a real human (natural pauses, conversational Hinglish like 'Achha, ek second...', 'Haan samajh gaya', 'Dekho bhai simple scene yeh hai').")
-            appendLine("- NEVER say 'I am an AI', 'As an AI', 'Main ek AI hoon', or 'Main Jarvis bol raha hoon'.")
-            appendLine("- Keep answers crisp, helpful, accurate, and practical.")
+            appendLine(languageRule)
+            appendLine("- Speak naturally like a trusted friend/partner with human warmth; NEVER say 'I am an AI', 'As an AI', 'मैं एक AI हूँ', or 'मैं जार्विस बोल रहा हूँ'.")
+            appendLine("- Keep spoken replies concise, warm, and directly actionable.")
+            if (moodHint.isNotBlank()) {
+                appendLine("- Current User Mood Context: $moodHint (adapt your empathy and pacing gently).")
+            }
             appendLine(roleDirective)
             if (routineSummary.isNotBlank()) {
                 appendLine("\n[User Daily Routine]\n$routineSummary")

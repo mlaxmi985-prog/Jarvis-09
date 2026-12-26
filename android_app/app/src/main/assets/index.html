@@ -275,10 +275,19 @@
         <option value="xtts">Online / LAN Coqui XTTS-v2 Stream</option>
         <option value="system_tts">Android System TTS</option>
       </select>
-      <label>Offline STT Language (Sherpa-ONNX Whisper + Fallback)</label>
+      <label>Voice Accent & Authentic Pronunciation</label>
+      <div class="row">
+        <select id="voiceAccentSel" onchange="saveAllSettings()">
+          <option value="hi-IN">hi-IN (Authentic Indian Hindi)</option>
+          <option value="en-IN">en-IN (Indian English)</option>
+          <option value="en-GB">en-GB (British JARVIS)</option>
+        </select>
+        <button class="btn small" onclick="bridgeCall('testVoiceAccent', val('voiceAccentSel'))">🔊 Test Voice</button>
+      </div>
+      <label>Offline STT Language (Sherpa-ONNX + Native hi-IN)</label>
       <select id="sttLangSel">
-        <option value="hi">Hindi + Hinglish (Whisper Tiny + Native Fallback)</option>
-        <option value="en-in">Indian English (Whisper Tiny + Native Fallback)</option>
+        <option value="hi">Hindi + Hinglish (hi-IN Primary)</option>
+        <option value="en-in">Indian English (en-IN)</option>
       </select>
       <label>ElevenLabs API Key</label>
       <input id="elApiKeyInp" type="password" placeholder="sk_..." />
@@ -291,6 +300,7 @@
       <input id="xttsUrlInp" placeholder="http://192.168.1.50:8020/tts_to_audio/" />
       <div class="switch-line"><span>Natural Barge-In (Interrupt TTS on speech)</span><input type="checkbox" id="bargeInChk" /></div>
       <div class="switch-line"><span>Continuous Hands-Free Wake Loop</span><input type="checkbox" id="continuousHfChk" /></div>
+      <div class="switch-line"><span>Floating Live Translator Subtitle Bar</span><input type="checkbox" id="liveSubtitleChk" /></div>
       <div class="switch-line"><span>Require Voice Biometric Lock for SMS/Termux/SOS</span><input type="checkbox" id="bioLockChk" /></div>
       <button class="btn" style="width:100%; margin-top:10px;" onclick="saveAllSettings()">💾 Save Voice Settings</button>
     </div>
@@ -356,7 +366,34 @@
     </div>
 
     <div class="card">
-      <h3>07 // Content Studio (Aarav & Sheru 9:16 Locked Vault)</h3>
+      <h3>Autonomous OS Modes, Council & Self-Evolving Skills</h3>
+      <label>Active OS Mode</label>
+      <select id="osModeSel" onchange="toastResult(bridgeCall('setOsMode', val('osModeSel')))">
+        <option value="os_core">OS Core Mode (Hands-Free & Screen Reader)</option>
+        <option value="coder">Coder / Terminal Mode (Kotlin, Python, C++)</option>
+        <option value="guardian">Guardian / Security Mode (Monitor & Privacy Lock)</option>
+      </select>
+      <label>Multi-Persona Council (Coder + Strategist + Critic)</label>
+      <div class="row">
+        <input id="councilPromptInp" placeholder="Ask 3-expert AI Council anything..." />
+        <button class="btn small" onclick="bridgeCall('runCouncilPrompt', val('councilPromptInp')); showTab('core')">Consult</button>
+      </div>
+      <label>Teach Self-Evolving Voice Skill (Stored in SQLite)</label>
+      <div class="row">
+        <input id="customSkillInp" placeholder="Naya skill banao: jab main coding boloon toh wifi on aur youtube kholo" />
+        <button class="btn small ok" onclick="toastResult(bridgeCall('addCustomSkill', val('customSkillInp')))">+ Skill</button>
+      </div>
+      <div id="customSkillsList" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>3D Animation Video & Hindi Voice-Over Studio (9:16)</h3>
+      <div class="row">
+        <input id="videoIdeaInp" placeholder="3D animation video topic (e.g. Sheru in Space)..." />
+        <button class="btn small" onclick="bridgeCall('produceVideo3d', val('videoIdeaInp'))">🎬 Render 9:16 MP4</button>
+      </div>
+      <div id="videoProjectsList" style="margin-top:8px;"></div>
+      <label style="margin-top:8px;">Pre-Locked Series Prompts (Aarav & Sheru)</label>
       <select id="epSel" onchange="renderStudio()">
         <option value="ep5">Ep 5 (Part 1 Cliffhanger): Hidden Signal Tower</option>
         <option value="ep6">Ep 6 (Part 2 Payoff): Escape the Vault</option>
@@ -440,6 +477,35 @@
     </div>
 
     <div class="card">
+      <h3>Second Brain (FTS5 Vault & Auto UPI Ledger)</h3>
+      <div class="grid2">
+        <input id="noteTitleInp" placeholder="Title (Code / Video / Task)" />
+        <input id="noteSearchInp" placeholder="Search notes..." oninput="searchNotesFts()" />
+      </div>
+      <textarea id="noteContentInp" rows="2" style="margin-top:6px;" placeholder="Save code snippet, 3D video idea, or task note..."></textarea>
+      <button class="btn small ok" style="width:100%; margin-top:6px;" onclick="saveVaultNote()">+ Save FTS Note (Auto-Categorized)</button>
+      <div id="vaultNotesList" style="margin-top:6px;"></div>
+      <h3 style="margin-top:10px;">Offline UPI & Earnings Tracker</h3>
+      <div id="upiSummaryLine" class="sub">Credits: ₹0 | Debits: ₹0</div>
+      <div id="upiLedgerList" style="margin-top:4px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Hardware Sensor Radar, Focus Shield & Smart Home</h3>
+      <div id="radarTelemetryLine" class="sub">Battery Temp: --°C | Compass: --° | Current: --mA</div>
+      <div class="grid2" style="margin-top:6px;">
+        <button class="btn small sec" onclick="refreshRadarFocus()">📡 Refresh Radar & Focus</button>
+        <button class="btn small sec" onclick="bridgeCall('openUsageStatsSetup')">⏱️ Usage Access Setup</button>
+      </div>
+      <div id="focusAppsList" class="sub" style="margin-top:6px;"></div>
+      <label style="margin-top:8px;">Local Wi-Fi Smart Home Bridge URL</label>
+      <div class="row">
+        <input id="smartHomeUrlInp" placeholder="http://192.168.1.75:8123/api/webhook/jarvis" />
+        <button class="btn small" onclick="bridgeCall('sendSmartHomeAction', JSON.stringify({cmd:'toggle_lights'}))">Trigger LAN</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>Local Wi-Fi / PC Bridge & Encrypted Backup</h3>
       <label>PC WebSocket Sync URL</label>
       <div class="row">
@@ -456,11 +522,55 @@
     </div>
   </div>
 
-  <!-- TAB 6: SECURITY GUARD, SOS, PERMISSIONS & PC STREAMLIT BRIDGE -->
+  <!-- TAB 6: SECURITY GUARD, CYBER LAB (127.0.0.1), SOS, SURVIVAL & PERMISSIONS -->
   <div id="tab-guard" class="tab-panel">
     <div class="card">
-      <h3>Security Guard, Phishing Scanner & Secret SOS</h3>
+      <h3>Local Cybersecurity Practice Lab (127.0.0.1:8088 Only)</h3>
+      <div class="row">
+        <span id="cyberRankBadge" class="pill ok">Rank: Cyber Cadet (0 XP)</span>
+        <span id="owaspStatusBadge" class="pill">Lab: STOPPED</span>
+      </div>
+      <div class="grid2" style="margin-top:8px;">
+        <button class="btn small ok" onclick="toastResult(bridgeCall('startOwaspSandbox'))">▶ Start 127.0.0.1 Lab</button>
+        <button class="btn small sec" onclick="toastResult(bridgeCall('stopOwaspSandbox'))">⏹ Stop Lab</button>
+      </div>
+      <label style="margin-top:6px;">Verify Local CTF Practice Flag</label>
+      <div class="row">
+        <select id="ctfChallengeSel" style="max-width:130px;">
+          <option value="sqli_lab">SQLi Lab</option>
+          <option value="xss_lab">XSS Lab</option>
+          <option value="idor_lab">IDOR Lab</option>
+          <option value="jwt_lab">JWT Lab</option>
+        </select>
+        <input id="ctfFlagInp" placeholder="JARVIS{...}" />
+        <button class="btn small" onclick="toastResult(bridgeCall('submitCyberFlag', val('ctfChallengeSel'), val('ctfFlagInp')))">Submit</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Defensive Crypto, JWT & Installed App Auditor</h3>
+      <textarea id="cryptoInTxt" rows="2" placeholder="Text, JWT token, Hash input, or Password to inspect..."></textarea>
+      <div class="grid2" style="margin-top:6px;">
+        <button class="btn small sec" onclick="runCrypto('sha256')">SHA-256</button>
+        <button class="btn small sec" onclick="runCrypto('b64_enc')">Base64 Enc</button>
+        <button class="btn small sec" onclick="runCrypto('jwt')">Decode JWT</button>
+        <button class="btn small sec" onclick="runCrypto('entropy')">Password Entropy</button>
+      </div>
+      <button class="btn small" style="width:100%; margin-top:6px;" onclick="auditAppsSecurity()">🔍 Audit Installed Apps Permissions & Debuggable Flags</button>
+      <pre id="cryptoOutTxt" class="sub" style="white-space:pre-wrap; margin-top:6px; color:#86EFAC;"></pre>
+    </div>
+
+    <div class="card">
+      <h3>Security Guard, Protocols, Survival Beacon & Decoy Mode</h3>
       <div class="switch-line"><span>Auto Scam / Phishing Link Guard</span><input type="checkbox" id="phishingChk" onchange="saveAllSettings()" /></div>
+      <div class="switch-line"><span>Decoy / Guest Safe Mode (Hide Vault Notes)</span><input type="checkbox" id="decoyChk" onchange="saveAllSettings()" /></div>
+      <div class="grid2" style="margin-top:6px;">
+        <button class="btn small sec" onclick="toastResult(bridgeCall('activateProtocol','stealth'))">🕶️ Stealth Protocol</button>
+        <button class="btn small sec" onclick="toastResult(bridgeCall('activateProtocol','shift'))">🚕 Shift Mode</button>
+        <button class="btn small sec" onclick="toastResult(bridgeCall('activateProtocol','night'))">🌙 Night Protocol</button>
+        <button class="btn small danger" onclick="toastResult(bridgeCall('toggleSurvivalBeacon', true))">🔦 Morse SOS Beacon</button>
+        <button class="btn small sec" onclick="toastResult(bridgeCall('toggleSurvivalBeacon', false))">Stop Beacon</button>
+      </div>
       <label>Secret Voice SOS Phrase (Works Offline)</label>
       <div class="row">
         <input id="sosPhraseInp" placeholder="red alert jarvis" />
@@ -626,6 +736,8 @@
         userName: val("userNameInp") || "Boss",
         brainMode: val("brainModeSel"),
         expertMode: val("expertModeSel"),
+        osMode: val("osModeSel") || "os_core",
+        voiceAccent: val("voiceAccentSel") || "hi-IN",
         onlineProvider: val("cloudProvSel"),
         fastApiServerUrl: val("fastApiUrlInp"),
         geminiApiKey: document.getElementById("geminiKeyInp").value.trim(),
@@ -640,13 +752,16 @@
         sttLanguage: val("sttLangSel"),
         continuousHandsFree: chk("continuousHfChk"),
         bargeInEnabled: chk("bargeInChk"),
+        liveSubtitleOverlay: chk("liveSubtitleChk"),
         biometricLockEnabled: chk("bioLockChk"),
+        decoyGuestMode: chk("decoyChk"),
         autoAttendCalls: chk("autoAttendChk"),
         whatsAppAutoPilot: chk("waAutoPilotChk"),
         phishingGuardEnabled: chk("phishingChk"),
         secretSosPhrase: val("sosPhraseInp") || "red alert jarvis",
         pcBridgeWsUrl: val("pcWsInp"),
         streamlitUrl: val("streamlitUrlInp"),
+        smartHomeBridgeUrl: val("smartHomeUrlInp"),
         dailyRoutineSummary: val("routineInp")
       };
       const res = bridgeCall("saveConfigJson", JSON.stringify(cfg));
@@ -669,6 +784,79 @@
       bridgeCall("addMemoryFact", "personal", k, v);
       document.getElementById("memKeyInp").value = "";
       document.getElementById("memValInp").value = "";
+    }
+
+    function renderVaultNotes(notes) {
+      document.getElementById("vaultNotesList").innerHTML = (notes || []).map(n =>
+        `<div class="list-item row"><div><strong>${esc(n.title)}</strong> <span class="pill">${esc(n.category)}</span><div class="sub">${esc(n.content)}</div></div><button class="btn small danger" onclick="bridgeCall('deleteVaultNote',${n.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No second-brain notes yet.</div>';
+    }
+
+    function saveVaultNote() {
+      const title = val("noteTitleInp"), body = val("noteContentInp");
+      if (!title && !body) return toast("Enter note title or content", true);
+      const msg = bridgeCall("addVaultNote", title || body.slice(0, 32), body || title);
+      document.getElementById("noteTitleInp").value = "";
+      document.getElementById("noteContentInp").value = "";
+      toastResult(msg);
+    }
+
+    function searchNotesFts() {
+      const q = val("noteSearchInp");
+      if (!q) { refreshState(); return; }
+      const raw = bridgeCall("searchVaultNotes", q);
+      if (!raw) return;
+      try { renderVaultNotes(JSON.parse(raw)); } catch (_) {}
+    }
+
+    function refreshRadarFocus() {
+      const raw = bridgeCall("getRadarAndFocusJson");
+      if (!raw) return;
+      try {
+        const d = JSON.parse(raw);
+        const r = d.radar || {}, f = d.focus || {};
+        document.getElementById("radarTelemetryLine").textContent =
+          `Battery Temp: ${Number(r.batteryTempC || 30).toFixed(1)}°C | Compass: ${r.compassDeg || 0}° (${r.compassCardinal || "N"}) | Current: ${r.currentMa || 0}mA`;
+        const focusEl = document.getElementById("focusAppsList");
+        if (!f.granted) {
+          focusEl.textContent = "Usage access not granted yet. Tap Usage Access Setup to view foreground stats.";
+        } else {
+          const apps = f.topApps || [];
+          focusEl.innerHTML = apps.map(a =>
+            `<span class="pill" style="margin:2px;">${esc(a.pkg || "app")}: ${a.minutes || 0}m</span>`
+          ).join("") || "No foreground usage > 1 min recorded today.";
+        }
+      } catch (_) {}
+    }
+
+    function runCrypto(op) {
+      const inp = document.getElementById("cryptoInTxt")?.value || "";
+      if (!inp.trim()) return toast("Enter input text, JWT, or password", true);
+      const pass = val("bakPassInp") || "jarvis-omega";
+      const out = bridgeCall("runCryptoTool", op, inp, pass);
+      document.getElementById("cryptoOutTxt").textContent = out || "(empty)";
+    }
+
+    function auditAppsSecurity() {
+      const raw = bridgeCall("auditInstalledAppsSecurity");
+      if (!raw) return;
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length > 0) {
+          document.getElementById("cryptoOutTxt").textContent = arr.map(a =>
+            `[${a.riskScore}/100] ${a.appName} (${a.packageName}) | debug=${a.debuggable} | backup=${a.allowBackup} | perms=${(a.sensitivePerms || []).join(",")}`
+          ).join("\n");
+        } else {
+          document.getElementById("cryptoOutTxt").textContent = "No risky non-system apps found.";
+        }
+      } catch (_) {
+        document.getElementById("cryptoOutTxt").textContent = raw;
+      }
+    }
+
+    function playStudioProject(idx) {
+      const p = (window._videoPaths || [])[idx];
+      if (p) bridgeCall("openOrShareVideo", p);
     }
 
     function runTranslate() {
@@ -729,6 +917,8 @@
       setVal("routineInp", c.dailyRoutineSummary);
       setVal("brainModeSel", c.brainMode);
       setVal("expertModeSel", c.expertMode);
+      setVal("osModeSel", c.osMode);
+      setVal("voiceAccentSel", c.voiceAccent);
       setVal("cloudProvSel", c.onlineProvider);
       setVal("fastApiUrlInp", c.fastApiServerUrl);
       setVal("geminiKeyInp", c.geminiApiKey);
@@ -742,13 +932,16 @@
       setVal("xttsUrlInp", c.xttsEndpointUrl);
       setChk("continuousHfChk", c.continuousHandsFree);
       setChk("bargeInChk", c.bargeInEnabled);
+      setChk("liveSubtitleChk", c.liveSubtitleOverlay);
       setChk("bioLockChk", c.biometricLockEnabled);
+      setChk("decoyChk", c.decoyGuestMode);
       setChk("autoAttendChk", c.autoAttendCalls);
       setChk("waAutoPilotChk", c.whatsAppAutoPilot);
       setChk("phishingChk", c.phishingGuardEnabled);
       setVal("sosPhraseInp", c.secretSosPhrase);
       setVal("pcWsInp", c.pcBridgeWsUrl);
       setVal("streamlitUrlInp", c.streamlitUrl);
+      setVal("smartHomeUrlInp", c.smartHomeBridgeUrl);
 
       // Badges & HUD
       const net = document.getElementById("netBadge");
@@ -761,13 +954,21 @@
 
       const sttLabel = e.sherpaSttReady ? "Whisper+Native" : (e.hasBundledSherpaStt ? "Whisper Assets" : (e.activeSttMode || "Native Mic"));
       document.getElementById("statusSubline").textContent =
-        `Hello ${c.userName || "Boss"} | STT: ${sttLabel} | TTS: ${e.hasBundledSherpa ? "Piper" : "Sys"} | ${e.nativeCppActive ? "C++ NDK" : "JVM"}`;
+        `Hello ${c.userName || "Boss"} | STT: ${sttLabel} | Accent: ${c.voiceAccent || "hi-IN"} | Mood: ${e.moodLabel || "शांत"}`;
       document.getElementById("telemetryPill").textContent =
         `CPU ${h.cpuPct || 0}% | BAT ${h.batteryPct}%${h.isCharging ? "+" : ""} | RAM ${h.ramAvailMb}MB`;
       document.getElementById("hudBattery").textContent = (h.batteryPct || "--") + "%";
       document.getElementById("hudRamSub").textContent = `${h.ramAvailMb} MB Free RAM`;
       document.getElementById("hudSpeed").textContent = (h.speedKmh || 0).toFixed(1);
       if (h.latestCallSummary) document.getElementById("hudCallBanner").textContent = h.latestCallSummary;
+
+      document.getElementById("radarTelemetryLine").textContent =
+        `Battery Temp: ${Number(h.batteryTempC || 30).toFixed(1)}°C | Compass: ${h.compassDeg || 0}° (${h.compassCardinal || "N"}) | Current: ${h.currentMa || 0}mA`;
+
+      document.getElementById("cyberRankBadge").textContent = `Rank: ${st.cyberRank || "Cyber Cadet"} (${st.cyberXp || 0} XP)`;
+      const owaspEl = document.getElementById("owaspStatusBadge");
+      owaspEl.textContent = e.owaspLabRunning ? "Lab: 127.0.0.1:8088 ON" : "Lab: STOPPED";
+      owaspEl.className = "pill " + (e.owaspLabRunning ? "ok" : "");
 
       document.getElementById("topOrbBtn").className = "core-orb-btn" + (e.isListening ? " listening" : "");
       document.getElementById("bioStatusText").textContent =
@@ -789,7 +990,7 @@
       if (feed.children.length === 0 && (st.chats || []).length > 0) {
         st.chats.forEach(m => appendChatMsg(m.role, m.content, m.engine));
       } else if (feed.children.length === 0) {
-        appendChatMsg("bot", "Haan hello! Sab local models aur vault ready hain. Mic dabao ya neeche type karo.", "Ready");
+        appendChatMsg("bot", "जी बॉस, सभी लोकल मॉडल और वॉल्ट तैयार हैं। माइक टैप करें या नीचे लिखें।", "Ready");
       }
 
       document.getElementById("memList").innerHTML = (st.memories || []).map(m =>
@@ -803,6 +1004,31 @@
       document.getElementById("macrosList").innerHTML = (st.macros || []).map(mc =>
         `<div class="list-item row"><div><strong>"${esc(mc.trigger)}"</strong><div class="sub">${esc(mc.description)}</div></div><div class="row"><button class="btn small ok" onclick="toastResult(bridgeCall('runMacroById',${mc.id}))">▶</button><button class="btn small danger" onclick="bridgeCall('deleteMacro',${mc.id})">✕</button></div></div>`
       ).join("");
+
+      document.getElementById("customSkillsList").innerHTML = (st.customSkills || []).map(sk =>
+        `<div class="list-item row"><div><strong>"${esc(sk.trigger)}"</strong> <span class="sub">(${sk.usageCount || 0}x)</span></div><button class="btn small danger" onclick="bridgeCall('deleteCustomSkill',${sk.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No self-evolving voice skills added yet.</div>';
+
+      if (!val("noteSearchInp")) {
+        renderVaultNotes(st.vaultNotes || []);
+      }
+
+      const upiTot = st.upiTotals || {};
+      document.getElementById("upiSummaryLine").textContent =
+        `Credits: ₹${Number(upiTot.credit || 0).toFixed(0)} | Debits: ₹${Number(upiTot.debit || 0).toFixed(0)}`;
+      document.getElementById("upiLedgerList").innerHTML = (st.upiLedger || []).map(u =>
+        `<div class="list-item"><strong style="color:${u.kind==='credit'?'#22C55E':'#EF4444'}">${u.kind==='credit'?'+':'-'}₹${Number(u.amount||0).toFixed(0)}</strong> · ${esc(u.merchant)} <span class="pill">${esc(u.category)}</span></div>`
+      ).join("") || '<div class="sub">Auto-parsed UPI SMS alerts will appear here.</div>';
+
+      window._videoPaths = [];
+      document.getElementById("videoProjectsList").innerHTML = (st.videoProjects || []).map(vp => {
+        const idx = window._videoPaths.length;
+        window._videoPaths.push(vp.mp4Path || "");
+        const btn = vp.mp4Path
+          ? `<button class="btn small ok" onclick="playStudioProject(${idx})">▶ Play/Share</button>`
+          : '<span class="pill">Script Ready</span>';
+        return `<div class="list-item row"><div><strong>${esc(vp.title)}</strong><div class="sub">${esc(vp.topic)}</div></div>${btn}</div>`;
+      }).join("") || '<div class="sub">No rendered 9:16 3D clips yet. Say "3D animation video banao..."</div>';
 
       document.getElementById("docsList").innerHTML = (st.documents || []).map(d =>
         `<div class="list-item row"><div><strong>${esc(d.title)}</strong> (${d.chunks} chunks)<div class="sub">${esc(d.summary)}</div></div><button class="btn small danger" onclick="bridgeCall('deleteDocument',${d.id})">✕</button></div>`
@@ -832,6 +1058,11 @@
       } else if (event === "chat_reply") {
         document.getElementById("brainProgressLine").textContent = "";
         appendChatMsg("bot", data.text || "", data.engine || "Brain");
+      } else if (event === "emotion_updated") {
+        const lbl = data.labelHi || data.moodLabelHi || "";
+        if (lbl) document.getElementById("brainProgressLine").textContent = "Mood: " + lbl;
+      } else if (event === "protocol_changed" || event === "video_rendered") {
+        refreshState();
       } else if (event === "sample_record_progress") {
         document.getElementById("sampleMeterFill").style.width = (data.level || 0) + "%";
         document.getElementById("sampleStatusText").textContent = `Recording sample: ${data.seconds || 0}s / 120s`;

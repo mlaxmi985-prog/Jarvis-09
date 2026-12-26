@@ -129,3 +129,33 @@ def test_memory_macros_and_notes_crud(tmp_path: Path) -> None:
     ).json()
     assert len(client.get("/notes").json()["items"]) == 1
     assert client.delete(f"/notes/{nt['id']}").status_code == 200
+
+
+def test_studio_storyboard_and_hindi_devanagari_fallback(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("JARVIS_CLOUD_DISABLE_NETWORK", raising=False)
+    client = _make_client(tmp_path)
+
+    hi_resp = client.post(
+        "/chat",
+        json={
+            "user_id": "boss",
+            "message": "आज का मौसम कैसा है?",
+            "expert_mode": "tutor",
+            "language": "hi-IN",
+        },
+    )
+    assert hi_resp.status_code == 200
+    assert hi_resp.json()["engine"] == "fallback_local"
+    assert "जी बॉस" in hi_resp.json()["reply"]
+
+    sb_resp = client.post("/studio/storyboard", json={"topic": "Aarav and Sheru Space Rescue"})
+    assert sb_resp.status_code == 200
+    sb = sb_resp.json()
+    assert sb["aspect_ratio"] == "9:16"
+    assert len(sb["scenes"]) == 3
+    for scene in sb["scenes"]:
+        assert scene["visual_prompt"]
+        assert "voiceover_hi" in scene and scene["voiceover_hi"]
+        assert scene["sfx"]
+
