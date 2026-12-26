@@ -101,6 +101,10 @@ class DeviceController(
             val mainIntent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = pm.queryIntentActivities(mainIntent, 0)
             val match = apps.firstOrNull { ri ->
+                ri.loadLabel(pm).toString().trim().equals(q, ignoreCase = true)
+            } ?: apps.firstOrNull { ri ->
+                ri.loadLabel(pm).toString().trim().lowercase().startsWith(q)
+            } ?: apps.firstOrNull { ri ->
                 val label = ri.loadLabel(pm).toString().lowercase()
                 val pkg = ri.activityInfo.packageName.lowercase()
                 label.contains(q) || pkg.contains(q)

@@ -37,13 +37,28 @@ class CloudAiEngine(private val context: Context) {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    fun getNetworkStatusLabel(): String {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return "OFFLINE"
+        val net = cm.activeNetwork ?: return "OFFLINE"
+        val caps = cm.getNetworkCapabilities(net) ?: return "OFFLINE"
+        if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "OFFLINE"
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WIFI"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "5G/LTE"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ETH"
+            else -> "ONLINE"
+        }
+    }
+
     fun hasConfiguredKey(cfg: ApiAndPersonaConfig): Boolean {
+        val hasCustomFastApi = cfg.fastApiServerUrl.isNotBlank() &&
+            cfg.fastApiServerUrl.trim() != "http://127.0.0.1:8000"
         return when (cfg.onlineProvider.lowercase()) {
             "fastapi" -> cfg.fastApiServerUrl.isNotBlank()
-            "gemini" -> cfg.geminiApiKey.isNotBlank()
-            "openai" -> cfg.openAiApiKey.isNotBlank()
-            "custom" -> cfg.customBaseUrl.isNotBlank() && cfg.customApiKey.isNotBlank()
-            else -> cfg.geminiApiKey.isNotBlank() || cfg.openAiApiKey.isNotBlank()
+            "gemini" -> cfg.geminiApiKey.isNotBlank() || hasCustomFastApi
+            "openai" -> cfg.openAiApiKey.isNotBlank() || hasCustomFastApi
+            "custom" -> (cfg.customBaseUrl.isNotBlank() && cfg.customApiKey.isNotBlank()) || hasCustomFastApi
+            else -> cfg.geminiApiKey.isNotBlank() || cfg.openAiApiKey.isNotBlank() || hasCustomFastApi
         }
     }
 
@@ -119,32 +134,50 @@ class CloudAiEngine(private val context: Context) {
         if (!isOnline()) {
             return@withContext Result.failure(IllegalStateException("Device offline"))
         }
+        val hasCustomFastApi = cfg.fastApiServerUrl.isNotBlank() &&
+            cfg.fastApiServerUrl.trim() != "http://127.0.0.1:8000"
         when (cfg.onlineProvider.lowercase()) {
             "fastapi" -> callFastApiCloudBrain(cfg, systemPrompt, userPrompt)
-            "openai" -> callOpenAiCompatible(
-                endpoint = "https://api.openai.com/v1/chat/completions",
-                apiKey = cfg.openAiApiKey,
-                model = cfg.openAiModel.ifBlank { "gpt-4o-mini" },
-                systemPrompt = systemPrompt,
-                userPrompt = userPrompt
-            )
-            "custom" -> {
-                val base = cfg.customBaseUrl.trimEnd('/')
-                val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
-                callOpenAiCompatible(
-                    endpoint = endpoint,
-                    apiKey = cfg.customApiKey,
-                    model = cfg.customModel.ifBlank { "llama-3.1-8b-instant" },
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt
-                )
+            "openai" -> {
+                if (cfg.openAiApiKey.isBlank() && hasCustomFastApi) {
+                    callFastApiCloudBrain(cfg, systemPrompt, userPrompt)
+                } else {
+                    callOpenAiCompatible(
+                        endpoint = "https://api.openai.com/v1/chat/completions",
+                        apiKey = cfg.openAiApiKey,
+                        model = cfg.openAiModel.ifBlank { "gpt-4o-mini" },
+                        systemPrompt = systemPrompt,
+                        userPrompt = userPrompt
+                    )
+                }
             }
-            else -> callGemini(
-                apiKey = cfg.geminiApiKey,
-                model = cfg.geminiModel.ifBlank { "gemini-2.5-flash" },
-                systemPrompt = systemPrompt,
-                userPrompt = userPrompt
-            )
+            "custom" -> {
+                if ((cfg.customBaseUrl.isBlank() || cfg.customApiKey.isBlank()) && hasCustomFastApi) {
+                    callFastApiCloudBrain(cfg, systemPrompt, userPrompt)
+                } else {
+                    val base = cfg.customBaseUrl.trimEnd('/')
+                    val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+                    callOpenAiCompatible(
+                        endpoint = endpoint,
+                        apiKey = cfg.customApiKey,
+                        model = cfg.customModel.ifBlank { "llama-3.1-8b-instant" },
+                        systemPrompt = systemPrompt,
+                        userPrompt = userPrompt
+                    )
+                }
+            }
+            else -> {
+                if (cfg.geminiApiKey.isBlank() && hasCustomFastApi) {
+                    callFastApiCloudBrain(cfg, systemPrompt, userPrompt)
+                } else {
+                    callGemini(
+                        apiKey = cfg.geminiApiKey,
+                        model = cfg.geminiModel.ifBlank { "gemini-2.5-flash" },
+                        systemPrompt = systemPrompt,
+                        userPrompt = userPrompt
+                    )
+                }
+            }
         }
     }
 

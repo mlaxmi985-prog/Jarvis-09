@@ -122,7 +122,7 @@ object DeviceAutomationEngine {
             return when {
                 hasWordOrToken(lower, "unmute", "अनम्यूट") -> ParsedDeviceAction.Volume(VolumeActionType.UNMUTE)
                 hasWordOrToken(lower, "mute", "silent", "म्यूट", "साइलेंट", "chup") -> ParsedDeviceAction.Volume(VolumeActionType.MUTE)
-                matchesAny(lower, "increase", "raise", "high", "max", "badhao", "badha", "tej", "tez", "ऊपर", "बढ़ा", "तेज", "ज्यादा") ||
+                matchesAny(lower, "increase", "raise", "high", "max", "full", "badhao", "badha", "tej", "tez", "ऊपर", "बढ़ा", "तेज", "ज्यादा") ||
                     hasWordOrToken(lower, "up") ->
                     ParsedDeviceAction.Volume(VolumeActionType.UP)
                 matchesAny(lower, "down", "decrease", "lower", "low", "kam", "ghatao", "नीचे", "कम", "धीमा") ->

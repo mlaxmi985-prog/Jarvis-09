@@ -42,6 +42,9 @@ class DeviceAutomationEngineTest {
         val vol = DeviceAutomationEngine.parseCommand("volume badhao")
         assertEquals(ParsedDeviceAction.Volume(VolumeActionType.UP), vol)
 
+        val volFull = DeviceAutomationEngine.parseCommand("volume full")
+        assertEquals(ParsedDeviceAction.Volume(VolumeActionType.UP), volFull)
+
         val mute = DeviceAutomationEngine.parseCommand("mute")
         assertEquals(ParsedDeviceAction.Volume(VolumeActionType.MUTE), mute)
 

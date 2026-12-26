@@ -70,6 +70,8 @@ class JarvisOSDaemon : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
+        userStoppedThisSession = false
         startForegroundSafe()
         if (Settings.canDrawOverlays(this)) {
             attachFloatingOrb()
@@ -84,9 +86,12 @@ class JarvisOSDaemon : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_ORB) {
+            userStoppedThisSession = true
             stopSelf()
             return START_NOT_STICKY
         }
+        userStoppedThisSession = false
+        isRunning = true
         return START_STICKY
     }
 
@@ -258,6 +263,7 @@ class JarvisOSDaemon : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         handler.removeCallbacksAndMessages(null)
         JarvisRuntime.getInstance(applicationContext).overlayStatusCallback = null
         orbView?.let { runCatching { windowManager?.removeView(it) } }
@@ -290,7 +296,8 @@ class JarvisOSDaemon : Service() {
             val runtime = JarvisRuntime.getInstance(context)
             val listening = runtime.offlineVoice.isListening
             val speaking = runtime.offlineVoice.isSpeaking || runtime.cloudVoice.isSpeaking
-            val wave = if (listening || speaking) 3f * sin(phaseProvider()) else 0f
+            val ampBoost = if (listening) (runtime.latestOrbLevel / 18f).coerceIn(0f, 5f) else 0f
+            val wave = if (listening || speaking) (3f + ampBoost) * sin(phaseProvider()) else 0f
             val r = (minOf(cx, cy) - 8f) + wave
 
             ringPaint.color = when {
@@ -324,5 +331,12 @@ class JarvisOSDaemon : Service() {
     companion object {
         private const val NOTIF_ID = 4201
         const val ACTION_STOP_ORB = "com.jarvis.mobile.ACTION_STOP_ORB"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
+        @Volatile
+        var userStoppedThisSession: Boolean = false
     }
 }

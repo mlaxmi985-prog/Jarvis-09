@@ -66,6 +66,9 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     var manualVoiceStopRequested: Boolean = false
 
     @Volatile
+    var latestOrbLevel: Int = 0
+
+    @Volatile
     var overlayStatusCallback: ((status: String) -> Unit)? = null
 
     @Volatile
@@ -156,9 +159,11 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                 }
             },
             onRmsLevel = { meter ->
+                latestOrbLevel = meter
                 emitUi("orb_level", JSONObject().put("level", meter).toString())
             },
             onError = { msg ->
+                latestOrbLevel = 0
                 emitUi("toast", JSONObject().put("message", msg).put("error", true).toString())
                 emitUi("listening_state", JSONObject().put("listening", offlineVoice.isListening).toString())
                 overlayStatusCallback?.invoke(msg)
@@ -169,6 +174,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
 
     fun stopVoiceListening() {
         manualVoiceStopRequested = true
+        latestOrbLevel = 0
         offlineVoice.stopListening()
         emitUi("listening_state", JSONObject().put("listening", false).toString())
         overlayStatusCallback?.invoke("Mic paused")
@@ -218,8 +224,17 @@ class JarvisRuntime private constructor(private val appContext: Context) {
         }
 
         // 4. General command / chat with instant Hinglish/English DeviceAutomationEngine & optional biometrics
+        val drawerVoiceMode = preferAppLaunchOnNextVoice
+        preferAppLaunchOnNextVoice = false
+        if (drawerVoiceMode && DeviceAutomationEngine.parseCommand(utterance) == null) {
+            handleCommandOrChat("open $utterance", speakReply = true, fromVoice = true, samples = audioSamples)
+            return
+        }
         handleCommandOrChat(utterance, speakReply = true, fromVoice = true, samples = audioSamples)
     }
+
+    @Volatile
+    var preferAppLaunchOnNextVoice: Boolean = false
 
     suspend fun handleCommandOrChat(
         input: String,

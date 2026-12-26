@@ -518,7 +518,18 @@ class OfflineVoiceEngine(private val context: Context) {
                     if (!isListening) return
                     val transient = error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                    if (continuousMode && transient) {
+                    val busyOrClient = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                        error == SpeechRecognizer.ERROR_CLIENT
+                    if (busyOrClient) {
+                        mainHandler.postDelayed({
+                            if (isListening && !isSpeaking) {
+                                startNativeSpeechRecognizer(
+                                    languageCode, continuousMode, onEngineSelected,
+                                    onPartial, onFinal, onRmsLevel, onError
+                                )
+                            }
+                        }, 300)
+                    } else if (continuousMode && transient) {
                         mainHandler.postDelayed({
                             if (isListening && !isSpeaking) {
                                 startNativeSpeechRecognizer(
@@ -706,8 +717,15 @@ class OfflineVoiceEngine(private val context: Context) {
 
     private suspend fun speakViaSystemTts(text: String, preferHindi: Boolean): Result<String> {
         if (!systemTtsReady || systemTts == null) {
-            initSystemTtsFallback()
-            return Result.failure(IllegalStateException("Native Android TTS still initializing"))
+            if (systemTts == null) initSystemTtsFallback()
+            var waited = 0
+            while (!systemTtsReady && waited < 1500 && !stopTtsRequested) {
+                kotlinx.coroutines.delay(100L)
+                waited += 100
+            }
+            if (!systemTtsReady || systemTts == null) {
+                return Result.failure(IllegalStateException("Native Android TTS still initializing"))
+            }
         }
         val tts = systemTts!!
         val uttId = "jarvis_${System.currentTimeMillis()}"

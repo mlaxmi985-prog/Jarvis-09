@@ -91,7 +91,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navSetupBtn: MaterialButton
 
     private lateinit var tvHudClock: TextView
+    private lateinit var tvHudDate: TextView
     private lateinit var tvHudSysTelemetry: TextView
+    private lateinit var tvTileBattery: TextView
+    private lateinit var tvTileRam: TextView
+    private lateinit var tvTileCpuNet: TextView
+    private lateinit var tvTileDateOs: TextView
+    private lateinit var btnTopDaemonOrb: MaterialButton
     private lateinit var cardFirstLaunchPerms: MaterialCardView
     private lateinit var jarvisGlOrbView: JarvisOrbGLView
     private lateinit var tvOrbStateLabel: TextView
@@ -104,6 +110,7 @@ class MainActivity : AppCompatActivity() {
 
     // Searchable App Drawer
     private lateinit var etAppSearch: EditText
+    private lateinit var btnDrawerVoiceLaunch: MaterialButton
     private lateinit var gridAppsDrawer: GridView
     private var allInstalledApps: List<LauncherAppEntry> = emptyList()
     private var filteredApps: List<LauncherAppEntry> = emptyList()
@@ -251,6 +258,9 @@ class MainActivity : AppCompatActivity() {
         refreshPermissionUiState()
         syncNativeContinuousSwitch()
         startHudLocationTelemetryIfPermitted()
+        if (Settings.canDrawOverlays(this) && !JarvisOSDaemon.isRunning && !JarvisOSDaemon.userStoppedThisSession) {
+            setOsDaemonOrb(true)
+        }
         handleIncomingIntent(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -279,7 +289,13 @@ class MainActivity : AppCompatActivity() {
         navSetupBtn = findViewById(R.id.navSetupBtn)
 
         tvHudClock = findViewById(R.id.tvHudClock)
+        tvHudDate = findViewById(R.id.tvHudDate)
         tvHudSysTelemetry = findViewById(R.id.tvHudSysTelemetry)
+        tvTileBattery = findViewById(R.id.tvTileBattery)
+        tvTileRam = findViewById(R.id.tvTileRam)
+        tvTileCpuNet = findViewById(R.id.tvTileCpuNet)
+        tvTileDateOs = findViewById(R.id.tvTileDateOs)
+        btnTopDaemonOrb = findViewById(R.id.btnTopDaemonOrb)
         cardFirstLaunchPerms = findViewById(R.id.cardFirstLaunchPerms)
         jarvisGlOrbView = findViewById(R.id.jarvisGlOrbView)
         tvOrbStateLabel = findViewById(R.id.tvOrbStateLabel)
@@ -291,6 +307,7 @@ class MainActivity : AppCompatActivity() {
         tvPermSummaryDetail = findViewById(R.id.tvPermSummaryDetail)
 
         etAppSearch = findViewById(R.id.etAppSearch)
+        btnDrawerVoiceLaunch = findViewById(R.id.btnDrawerVoiceLaunch)
         gridAppsDrawer = findViewById(R.id.gridAppsDrawer)
         appDrawerAdapter = AppGridAdapter()
         gridAppsDrawer.adapter = appDrawerAdapter
@@ -309,6 +326,11 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+        btnDrawerVoiceLaunch.setOnClickListener {
+            runtime.preferAppLaunchOnNextVoice = true
+            ensureMicThenToggleListen()
+            Toast.makeText(this, "App naam bolein (e.g. YouTube, WhatsApp, Chrome)...", Toast.LENGTH_SHORT).show()
+        }
 
         // Nav Tabs
         navHudBtn.setOnClickListener { showOsPanel(OsPanel.HUD) }
@@ -316,8 +338,10 @@ class MainActivity : AppCompatActivity() {
         navSuiteBtn.setOnClickListener { showOsPanel(OsPanel.SUITE) }
         navSetupBtn.setOnClickListener { showOsPanel(OsPanel.SETUP) }
 
-        findViewById<MaterialButton>(R.id.btnTopDaemonOrb).setOnClickListener {
-            Toast.makeText(this, setOsDaemonOrb(true), Toast.LENGTH_SHORT).show()
+        btnTopDaemonOrb.setOnClickListener {
+            val enable = !JarvisOSDaemon.isRunning
+            Toast.makeText(this, setOsDaemonOrb(enable), Toast.LENGTH_SHORT).show()
+            updateDaemonButtonLabel()
         }
 
         // First-launch banner buttons
@@ -533,13 +557,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateDaemonButtonLabel() {
+        btnTopDaemonOrb.text = if (JarvisOSDaemon.isRunning) "Orb: ON" else "Orb: OFF"
+    }
+
     private fun updateNativeTelemetryHeader() {
-        tvHudClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val now = Date()
+        tvHudClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        tvHudDate.text = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
         val h = runtime.deviceController.getDeviceHealth()
         val nat = JarvisNativeEngine.readTelemetry()
-        val online = if (runtime.cloudAi.isOnline()) "ONLINE" else "OFFLINE"
+        val netLabel = runtime.cloudAi.getNetworkStatusLabel()
         val ramAvail = if (nat.ramAvailMb > 0) nat.ramAvailMb else h.ramAvailMb
-        tvHudSysTelemetry.text = "BAT ${h.batteryPct}%${if (h.isCharging) "+" else ""} | CPU ${nat.cpuPct}% | RAM ${ramAvail}MB | $online"
+        val ramTotal = if (nat.ramTotalMb > 0) nat.ramTotalMb else h.ramTotalMb
+        val ramUsed = (ramTotal - ramAvail).coerceAtLeast(0L)
+
+        tvHudSysTelemetry.text = "BAT ${h.batteryPct}%${if (h.isCharging) "+" else ""} | CPU ${nat.cpuPct}% | RAM ${ramAvail}MB | $netLabel"
+        tvTileBattery.text = "${h.batteryPct}%${if (h.isCharging) " ⚡" else ""}"
+        tvTileRam.text = if (ramTotal > 0) "${ramUsed}/${ramTotal}M" else "${ramAvail}MB"
+        tvTileCpuNet.text = "${nat.cpuPct}% · $netLabel"
+        tvTileDateOs.text = SimpleDateFormat("dd MMM yy", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+        updateDaemonButtonLabel()
     }
 
     private fun refreshPermissionUiState() {
@@ -607,6 +645,10 @@ class MainActivity : AppCompatActivity() {
         jarvisGlOrbView.onResume()
         telemetryHandler.post(telemetryTick)
         refreshPermissionUiState()
+        if (Settings.canDrawOverlays(this) && !JarvisOSDaemon.isRunning && !JarvisOSDaemon.userStoppedThisSession) {
+            setOsDaemonOrb(true)
+        }
+        updateDaemonButtonLabel()
     }
 
     override fun onPause() {
@@ -718,10 +760,14 @@ class MainActivity : AppCompatActivity() {
         }
         val svcIntent = Intent(this, JarvisOSDaemon::class.java)
         return if (enable) {
+            JarvisOSDaemon.userStoppedThisSession = false
             ContextCompat.startForegroundService(this, svcIntent)
+            btnTopDaemonOrb.text = "Orb: ON"
             "JARVIS OS Daemon Floating Orb launched"
         } else {
+            JarvisOSDaemon.userStoppedThisSession = true
             stopService(svcIntent)
+            btnTopDaemonOrb.text = "Orb: OFF"
             "JARVIS OS Daemon stopped"
         }
     }
