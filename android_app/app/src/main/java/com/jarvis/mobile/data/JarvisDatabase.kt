@@ -1022,7 +1022,7 @@ class JarvisDatabase(context: Context) :
             VALUES (?, ?, 1, ?)
             ON CONFLICT(domain) DO UPDATE SET hit_count = hit_count + 1, updated_at_ms = excluded.updated_at_ms
             """.trimIndent(),
-            arrayOf(norm, category, now)
+            arrayOf<Any>(norm, category, now)
         )
     }
 

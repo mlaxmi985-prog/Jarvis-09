@@ -839,12 +839,10 @@ class JarvisWebBridge(
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
         runtime.db.upsertCharacterBible(
-            com.jarvis.mobile.model.CharacterBibleEntry(
-                name = cleanName,
-                visualPrompt = visualPrompt.trim(),
-                stylePrompt = stylePrompt.trim(),
-                locked = locked
-            )
+            cleanName,
+            visualPrompt.trim(),
+            stylePrompt.trim(),
+            locked
         )
         runtime.emitUi("toast", JSONObject().put("message", "Character Bible '$cleanName' saved & locked=$locked").toString())
         runtime.emitUi("state_refresh", "{}")
