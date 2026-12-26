@@ -389,4 +389,46 @@ class OmegaPrimeEnginesTest {
         val jwtSecure = LocalOwaspSandboxServer.routeRequest("/jwt", mapOf("alg" to "RS256")).third
         assertTrue(jwtSecure.contains("JARVIS{JWT_ALG_NONE_BLOCKED}"))
     }
+
+    @Test
+    fun apiKeyFileImporterParsesEnvAndJsonCleanly() {
+        val baseCfg = com.jarvis.mobile.model.ApiAndPersonaConfig()
+
+        val envPayload = """
+            # Comment line
+            export GEMINI_API_KEY="AIzaTestSecret999"
+            ELEVENLABS_API_KEY='sk_test_el_123'
+            ELEVENLABS_VOICE_ID=voice_99 # inline comment
+            FASTAPI_SERVER_URL=http://192.168.1.55:8000
+        """.trimIndent()
+        val envRes = com.jarvis.mobile.data.ApiKeyFileImporter.mergeIntoConfig(envPayload, baseCfg).getOrThrow()
+        assertEquals("AIzaTestSecret999", envRes.updatedConfig.geminiApiKey)
+        assertEquals("sk_test_el_123", envRes.updatedConfig.elevenLabsApiKey)
+        assertEquals("voice_99", envRes.updatedConfig.elevenLabsVoiceId)
+        assertEquals("http://192.168.1.55:8000", envRes.updatedConfig.fastApiServerUrl)
+        assertEquals("gemini", envRes.updatedConfig.onlineProvider)
+        assertEquals("elevenlabs", envRes.updatedConfig.voiceProvider)
+        assertFalse(envRes.summaryMessage.contains("AIzaTestSecret999"))
+        assertFalse(envRes.summaryMessage.contains("sk_test_el_123"))
+
+        val jsonPayload = """
+            {
+              "keys": {
+                "openAiApiKey": "sk-proj-abc",
+                "groqApiKey": "gsk_test_777"
+              }
+            }
+        """.trimIndent()
+        val jsonRes = com.jarvis.mobile.data.ApiKeyFileImporter
+            .mergeIntoConfig(jsonPayload, envRes.updatedConfig)
+            .getOrThrow()
+        // Existing keys not present in JSON remain intact
+        assertEquals("AIzaTestSecret999", jsonRes.updatedConfig.geminiApiKey)
+        assertEquals("sk-proj-abc", jsonRes.updatedConfig.openAiApiKey)
+        assertEquals("gsk_test_777", jsonRes.updatedConfig.customApiKey)
+        assertEquals("https://api.groq.com/openai/v1", jsonRes.updatedConfig.customBaseUrl)
+
+        assertTrue(com.jarvis.mobile.data.ApiKeyFileImporter.mergeIntoConfig("", baseCfg).isFailure)
+        assertTrue(com.jarvis.mobile.data.ApiKeyFileImporter.mergeIntoConfig("UNKNOWN_VAR=123", baseCfg).isFailure)
+    }
 }

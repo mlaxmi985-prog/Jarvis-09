@@ -108,6 +108,10 @@ class JarvisWebBridge(
             put("isOnline", runtime.cloudAi.isOnline())
             put("networkLabel", runtime.cloudAi.getNetworkStatusLabel())
             put("hasCloudKey", runtime.cloudAi.hasConfiguredKey(cfg))
+            put("hasGeminiKey", cfg.geminiApiKey.isNotBlank())
+            put("hasOpenAiKey", cfg.openAiApiKey.isNotBlank())
+            put("hasCustomKey", cfg.customApiKey.isNotBlank())
+            put("hasElevenLabsKey", cfg.elevenLabsApiKey.isNotBlank())
             put("hasBundledGguf", runtime.localLlm.hasBundledModelAsset())
             put("llmLoaded", runtime.localLlm.isModelLoaded)
             put("llmLoading", runtime.localLlm.isModelLoading)
@@ -945,5 +949,36 @@ class JarvisWebBridge(
     @JavascriptInterface
     fun openOtaDownloadUrl(url: String) {
         activity.openExternalUrl(url)
+    }
+
+    @JavascriptInterface
+    fun pickApiKeyFile() {
+        activity.launchApiKeyFilePicker()
+    }
+
+    @JavascriptInterface
+    fun importApiKeysText(rawContent: String): String {
+        val res = com.jarvis.mobile.data.ApiKeyFileImporter.mergeIntoConfig(
+            rawContent,
+            runtime.db.getConfig()
+        )
+        return res.fold(
+            onSuccess = { imported ->
+                runtime.db.saveConfig(imported.updatedConfig)
+                activity.syncOsModeAndDeskHud()
+                runtime.emitUi(
+                    "api_keys_imported",
+                    JSONObject()
+                        .put("summary", imported.summaryMessage)
+                        .put("count", imported.updatedFields.size)
+                        .toString()
+                )
+                runtime.emitUi("state_refresh", "{}")
+                imported.summaryMessage
+            },
+            onFailure = { err ->
+                "Import error: ${err.message}"
+            }
+        )
     }
 }

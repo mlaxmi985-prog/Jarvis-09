@@ -289,8 +289,12 @@
         <option value="hi">Hindi + Hinglish (hi-IN Primary)</option>
         <option value="en-in">Indian English (en-IN)</option>
       </select>
-      <label>ElevenLabs API Key</label>
-      <input id="elApiKeyInp" type="password" placeholder="sk_..." />
+      <div class="row" style="justify-content:space-between;">
+        <label style="margin:0;">ElevenLabs API Key</label>
+        <span id="elKeyStatusPill" class="pill">○ Empty</span>
+      </div>
+      <input id="elApiKeyInp" type="password" placeholder="sk_..." style="margin-top:4px;" />
+      <button class="btn small ok" style="width:100%; margin-top:6px;" onclick="bridgeCall('pickApiKeyFile')">📁 Upload ElevenLabs / Key File (.json / .env)</button>
       <label>Cloned ElevenLabs Voice ID</label>
       <div class="row">
         <input id="elVoiceIdInp" placeholder="Auto-filled when you click Clone Now" />
@@ -455,7 +459,20 @@
         <button class="btn" onclick="bridgeCall('warmupOfflineLlm')">🔥 Warmup Offline GGUF</button>
         <button class="btn sec" onclick="bridgeCall('pickCustomGgufModel')">📦 Load Custom .GGUF</button>
       </div>
-      <label>Online AI Provider & Keys</label>
+      <label>Online AI Provider &amp; Keys</label>
+      <div id="keysStatusLine" class="sub" style="margin-bottom:4px;">Keys: Gemini ○ | OpenAI ○ | Custom ○ | ElevenLabs ○</div>
+      <button class="btn ok" style="width:100%; margin:6px 0;" onclick="bridgeCall('pickApiKeyFile')">📁 Upload API Keys File (.json / .env)</button>
+      <details style="margin-bottom:8px;">
+        <summary class="sub" style="cursor:pointer; color:var(--orange-bright);">Supported .json / .env keys &amp; Quick Paste Import</summary>
+        <pre class="sub" style="white-space:pre-wrap; background:#09090d; padding:6px; border-radius:6px; margin:4px 0;">GEMINI_API_KEY=AIza...
+OPENAI_API_KEY=sk-...
+ELEVENLABS_API_KEY=sk_...
+ELEVENLABS_VOICE_ID=...
+CUSTOM_BASE_URL=https://api.groq.com/openai/v1
+CUSTOM_API_KEY=gsk_...</pre>
+        <textarea id="pasteKeysTxt" rows="2" placeholder="Optional: paste .env or .json lines here..."></textarea>
+        <button class="btn small sec" style="width:100%; margin-top:4px;" onclick="importKeysFromPaste()">📥 Import Pasted Keys</button>
+      </details>
       <select id="cloudProvSel">
         <option value="gemini">Google Gemini API</option>
         <option value="openai">OpenAI ChatGPT API</option>
@@ -466,12 +483,14 @@
       <input id="fastApiUrlInp" placeholder="http://127.0.0.1:8000" />
       <label>Gemini API Key</label>
       <input id="geminiKeyInp" type="password" placeholder="AIza..." />
-      <label>OpenAI / Custom API Key</label>
+      <label>OpenAI API Key</label>
       <input id="openAiKeyInp" type="password" placeholder="sk-..." />
       <label>Custom Endpoint URL (Optional)</label>
       <input id="customUrlInp" placeholder="https://api.groq.com/openai/v1" />
+      <label>Custom Endpoint API Key (Groq / OpenRouter)</label>
+      <input id="customKeyInp" type="password" placeholder="gsk_... / sk-or-..." />
       <div class="switch-line"><span>Enable Live Web Search (Online Mode)</span><input type="checkbox" id="webSearchChk" /></div>
-      <button class="btn" style="width:100%; margin-top:8px;" onclick="saveAllSettings()">💾 Save Brain & Keys</button>
+      <button class="btn" style="width:100%; margin-top:8px;" onclick="saveAllSettings()">💾 Save Brain &amp; Keys</button>
     </div>
 
     <div class="card">
@@ -793,7 +812,7 @@
         fastApiServerUrl: val("fastApiUrlInp"),
         geminiApiKey: document.getElementById("geminiKeyInp").value.trim(),
         openAiApiKey: document.getElementById("openAiKeyInp").value.trim(),
-        customApiKey: document.getElementById("openAiKeyInp").value.trim(),
+        customApiKey: document.getElementById("customKeyInp").value.trim(),
         customBaseUrl: val("customUrlInp"),
         webSearchEnabled: chk("webSearchChk"),
         voiceProvider: val("voiceProviderSel"),
@@ -821,6 +840,20 @@
       const res = bridgeCall("saveConfigJson", JSON.stringify(cfg));
       if (!quiet && res) toast(res);
       refreshState();
+    }
+
+    function importKeysFromPaste() {
+      const el = document.getElementById("pasteKeysTxt");
+      const raw = el ? el.value.trim() : "";
+      if (!raw) return toast("Paste .env or .json keys first", true);
+      const out = bridgeCall("importApiKeysText", raw);
+      if (out && out.indexOf("Import error") === 0) {
+        toast(out, true);
+      } else {
+        if (el) el.value = "";
+        toast(out || "API keys imported cleanly");
+        refreshState();
+      }
     }
 
     function addVip() {
@@ -1012,6 +1045,7 @@
       setVal("geminiKeyInp", c.geminiApiKey);
       setVal("openAiKeyInp", c.openAiApiKey);
       setVal("customUrlInp", c.customBaseUrl);
+      setVal("customKeyInp", c.customApiKey);
       setChk("webSearchChk", c.webSearchEnabled);
       setVal("voiceProviderSel", c.voiceProvider);
       setVal("sttLangSel", c.sttLanguage);
@@ -1061,11 +1095,11 @@
       owaspEl.textContent = e.owaspLabRunning ? "Lab: 127.0.0.1:8088 ON" : "Lab: STOPPED";
       owaspEl.className = "pill " + (e.owaspLabRunning ? "ok" : "");
 
-      const sto = st.storage || {};
+      const sto = st.storageStats || st.storage || {};
       document.getElementById("storageStatsLine").textContent =
         `Free: ${sto.freeGb ?? "--"} GB / Total: ${sto.totalGb ?? "--"} GB | Studio: ${sto.studioMb ?? 0} MB | Models: ${sto.modelsMb ?? 0} MB | Cache: ${sto.tempCacheMb ?? 0} MB`;
 
-      const saf = st.safety || {};
+      const saf = st.safetyReport || st.safety || {};
       const safScore = saf.score !== undefined ? saf.score : 100;
       const safGrade = saf.gradeLabel || saf.grade || "PROTECTED";
       const safColor = saf.crimsonAlert ? "#EF4444" : (safScore >= 85 ? "#22C55E" : "#FBBF24");
@@ -1076,6 +1110,16 @@
         `DNS Firewall: ${e.dnsFirewallRunning ? "ON (C++ NDK)" : "OFF"} | Blocked: ${e.dnsBlockedCount || 0}`;
       document.getElementById("ironSafetyFindings").textContent =
         (saf.findings || []).join(" · ") || "All Iron-Shield defenses active.";
+
+      const hasGem = !!(e.hasGeminiKey || (c.geminiApiKey || "").length);
+      const hasOai = !!(e.hasOpenAiKey || (c.openAiApiKey || "").length);
+      const hasCust = !!(e.hasCustomKey || (c.customApiKey || "").length);
+      const hasEl = !!(e.hasElevenLabsKey || (c.elevenLabsApiKey || "").length);
+      document.getElementById("keysStatusLine").textContent =
+        `Keys: Gemini ${hasGem ? "✓" : "○"} | OpenAI ${hasOai ? "✓" : "○"} | Custom ${hasCust ? "✓" : "○"} | ElevenLabs ${hasEl ? "✓" : "○"}`;
+      const elPill = document.getElementById("elKeyStatusPill");
+      elPill.textContent = hasEl ? "✓ Configured" : "○ Empty";
+      elPill.className = "pill " + (hasEl ? "ok" : "");
 
       document.getElementById("topOrbBtn").className = "core-orb-btn" + (e.isListening ? " listening" : "");
       document.getElementById("bioStatusText").textContent =
@@ -1216,6 +1260,9 @@
         if (data.active) {
           toast("IRON-SHIELD ALERT: " + (data.domain || data.reason || ("Safety " + (data.score ?? ""))), true);
         }
+        refreshState();
+      } else if (event === "api_keys_imported") {
+        if (data.summary) toast(data.summary);
         refreshState();
       } else if (event === "state_refresh" || event === "listening_state" || event === "call_event") {
         refreshState();

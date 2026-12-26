@@ -245,6 +245,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val apiKeyPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        runtime.scope.launch {
+            runCatching {
+                val content = contentResolver.openInputStream(uri)?.use { input ->
+                    val baos = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (total < 256 * 1024) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        baos.write(buf, 0, n)
+                        total += n
+                    }
+                    baos.toString(Charsets.UTF_8.name())
+                }.orEmpty()
+                val res = com.jarvis.mobile.data.ApiKeyFileImporter
+                    .mergeIntoConfig(content, runtime.db.getConfig())
+                    .getOrThrow()
+                runtime.db.saveConfig(res.updatedConfig)
+                syncOsModeAndDeskHud()
+                runtime.emitUi(
+                    "api_keys_imported",
+                    JSONObject()
+                        .put("summary", res.summaryMessage)
+                        .put("count", res.updatedFields.size)
+                        .toString()
+                )
+                runtime.emitUi("toast", JSONObject().put("message", res.summaryMessage).toString())
+                runtime.emitUi("state_refresh", "{}")
+            }.onFailure { err ->
+                runtime.emitUi(
+                    "toast",
+                    JSONObject().put("message", "API key import error: ${err.message}").put("error", true).toString()
+                )
+            }
+        }
+    }
+
     private val exportBackupLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
@@ -1015,6 +1056,18 @@ class MainActivity : AppCompatActivity() {
     fun launchDocumentPicker() = docPickerLauncher.launch(arrayOf("application/pdf", "text/*", "image/*", "*/*"))
     fun launchCustomGgufPicker() = ggufPickerLauncher.launch(arrayOf("*/*"))
     fun launchVoiceSamplePicker() = voiceSamplePickerLauncher.launch(arrayOf("audio/*"))
+
+    fun launchApiKeyFilePicker() {
+        runOnUiThread {
+            runCatching {
+                apiKeyPickerLauncher.launch(
+                    arrayOf("application/json", "text/plain", "text/*", "application/octet-stream", "*/*")
+                )
+            }.onFailure {
+                runtime.emitUi("toast", JSONObject().put("message", "Key file picker error: ${it.message}").put("error", true).toString())
+            }
+        }
+    }
 
     fun launchGalleryClipPicker(sceneNum: Int) {
         pendingGalleryClipSceneNum = sceneNum.coerceAtLeast(1)
