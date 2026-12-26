@@ -1,0 +1,12 @@
+date,merchant,category,type,amount,currency,notes
+2026-12-01,Northstar Animation Client,Client Retainer,income,2400.00,USD,December explainer retainer
+2026-12-03,Meridian Labs,Consulting,income,1250.00,USD,Phase 1 prototype milestone
+2026-12-04,Figma Pro,Software,expense,15.00,USD,Storyboard design seat
+2026-12-06,ElevenLabs Audio Test,Voice & Audio,expense,22.00,USD,Voice synthesis evaluation
+2026-12-08,Cloud Hosting VM,Infrastructure,expense,38.50,USD,Staging sandbox server
+2026-12-10,Figma Pro,Software,expense,15.00,USD,Potential duplicate check same month different date
+2026-12-12,Studio Mic Pop Filter,Hardware,expense,29.99,USD,Push-to-talk audio clarity
+2026-12-15,Cloud Hosting VM,Infrastructure,expense,38.50,USD,Duplicate-check candidate
+2026-12-15,Cloud Hosting VM,Infrastructure,expense,38.50,USD,Exact duplicate row for anomaly detector
+2026-12-18,Design Asset Pack,Creative,expense,49.00,USD,2D motion vectors
+2026-12-20,Workshop Ticket,Education,expense,,USD,Missing amount row for validator test

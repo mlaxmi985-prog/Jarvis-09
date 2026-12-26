@@ -1,0 +1,56 @@
+[
+  {
+    "id": "res-001",
+    "topic": "ai automation business opportunities local first",
+    "title": "Local-First AI Ops Retainers for Boutique Studios",
+    "summary": "Creative and animation studios increasingly pay $1,500-$3,500/mo for private local automation covering client intake, script pre-production, and invoice reconciliation.",
+    "url": "https://example.org/reports/local-first-ai-ops-2026",
+    "published_date": "2026-11-18",
+    "tags": ["business", "opportunities", "automation", "agency", "local-first"]
+  },
+  {
+    "id": "res-002",
+    "topic": "short form animated explainer scripts retention",
+    "title": "Animated Explainer & Voiceover Retention Benchmarks",
+    "summary": "60-second animated explainers with a 3-second visual hook and 135 WPM voice narration achieve 41% higher completion rates when scene transitions occur every 4-6 seconds.",
+    "url": "https://example.org/research/animated-explainer-benchmarks-2026",
+    "published_date": "2026-12-02",
+    "tags": ["animation", "video", "script", "voice", "content", "opportunities"]
+  },
+  {
+    "id": "res-003",
+    "topic": "micro saas compliance audit workflows",
+    "title": "Privacy-First Financial CSV & Audit Dashboards for Freelancers",
+    "summary": "Deterministic SQLite + CSV expense verification tools appeal to solo founders wary of connecting live bank credentials.",
+    "url": "https://example.org/research/privacy-finance-tools-2026",
+    "published_date": "2026-10-29",
+    "tags": ["business", "opportunities", "finance", "saas", "privacy"]
+  },
+  {
+    "id": "res-004",
+    "topic": "bilingual hinglish creator voiceover production",
+    "title": "Regional Hinglish & Multilingual Animation Dubbing Demand",
+    "summary": "EdTech and fintech channels in India report 2.3x engagement lift when animated scripts localize pacing and cultural hooks in Hinglish rather than literal translation.",
+    "url": "https://example.org/research/hinglish-animation-voice-2026",
+    "published_date": "2026-12-10",
+    "tags": ["business", "opportunities", "animation", "voice", "hinglish", "creator"]
+  },
+  {
+    "id": "res-005",
+    "topic": "voice enabled personal productivity command centers",
+    "title": "Push-to-Talk Desktop Command Centers with Human Approval Gates",
+    "summary": "Enterprise buyers prioritize explicit human-in-the-loop approval trails and read-only OAuth defaults over fully autonomous background agents.",
+    "url": "https://example.org/research/hitl-command-centers-2026",
+    "published_date": "2026-12-14",
+    "tags": ["business", "opportunities", "voice", "security", "jarvis"]
+  },
+  {
+    "id": "res-006",
+    "topic": "automated storyboard pre visualization packs",
+    "title": "Pre-Production Storyboard & SRT Voice Timing Packs",
+    "summary": "Independent animators save 6-8 hours per project using structured scene-by-scene scripts bundled with pre-timed SRT caption cues.",
+    "url": "https://example.org/research/storyboard-srt-packs-2026",
+    "published_date": "2026-11-28",
+    "tags": ["business", "opportunities", "animation", "storyboard", "script"]
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "char-aarav",
+    "name": "Aarav",
+    "role": "Young Inventor Protagonist",
+    "visual_descriptor": "9-year-old curious South Asian boy with messy dark-brown hair, expressive warm amber eyes, medium wheatish skin tone, slim agile build",
+    "outfit_signature": "Signature burnt-orange zip hoodie over a charcoal graphic tee, dark indigo cargo joggers, white-and-orange high-top sneakers",
+    "style_tags": "Stylized 3D Pixar-inspired character design, soft warm rim lighting, expressive facial micro-emotions, cinematic PBR textures",
+    "locked": true,
+    "updated_at": "2026-12-26T00:00:00Z"
+  },
+  {
+    "id": "char-sheru",
+    "name": "Sheru",
+    "role": "Loyal Animated Puppy Companion",
+    "visual_descriptor": "Courageous compact golden-amber Indian pariah puppy with floppy black-tipped ears, bright expressive hazel eyes, small crescent notch on left ear, expressive wagging tail",
+    "outfit_signature": "Woven black nylon collar with a glowing signal-orange hexagonal smart tag",
+    "style_tags": "Stylized 3D animated animal companion, plush fur subsurface scattering, expressive ears and brow physics, warm rim lighting",
+    "locked": true,
+    "updated_at": "2026-12-26T00:00:00Z"
+  }
+]

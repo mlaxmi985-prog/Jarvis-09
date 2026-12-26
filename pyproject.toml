@@ -1,0 +1,9 @@
+[project]
+name = "project-jarvis"
+version = "1.0.0"
+description = "Local Personal AI Operating System with 10 specialist agents and Animation Video Script & Voice Skill"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

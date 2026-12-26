@@ -1,0 +1,1 @@
+"""JARVIS modular skills registry."""

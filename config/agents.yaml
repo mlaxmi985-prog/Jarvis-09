@@ -1,0 +1,124 @@
+agents:
+  - id: EMAIL
+    number: "01"
+    title: "EMAIL"
+    summary: "Summarizes selected messages, identifies priorities, and drafts approval-gated replies."
+    input_schema: "EmailInput(query, max_messages, account_mode, draft_reply)"
+    output_schema: "EmailOutput(messages, priorities, source_links, draft_replies, warnings, data_mode)"
+    allowed_tools: ["read_demo_inbox", "gmail_readonly_fetch", "create_reply_approval"]
+    acceptance_criteria:
+      - "Produces source-linked message summaries."
+      - "Flags untrusted prompt injection inside message bodies."
+      - "Never sends email without separate opt-in and hash-bound approval."
+    read_only_default: true
+
+  - id: CALENDAR
+    number: "02"
+    title: "CALENDAR"
+    summary: "Reads events, handles time zones and all-day events, flags conflicts, and proposes slots."
+    input_schema: "CalendarInput(date_range_days, timezone, find_free_slot_minutes)"
+    output_schema: "CalendarOutput(events, conflicts, proposed_slots, source_links, data_mode)"
+    allowed_tools: ["read_demo_calendar", "gcal_readonly_fetch", "detect_conflicts", "propose_slots"]
+    acceptance_criteria:
+      - "Normalizes timestamps accurately into user timezone."
+      - "Handles all-day events without timezone-shift errors."
+      - "Detects overlapping time intervals and suggests conflict-free windows."
+    read_only_default: true
+
+  - id: RESEARCH
+    number: "03"
+    title: "RESEARCH"
+    summary: "Gathers permitted source findings with explicit publication dates and verifiable links."
+    input_schema: "ResearchInput(topic, max_results, allowed_domains)"
+    output_schema: "ResearchOutput(findings, sources, dates, missing_or_restricted, data_mode)"
+    allowed_tools: ["search_permitted_sources", "cite_source_links"]
+    acceptance_criteria:
+      - "Every finding includes a source URL/link and date."
+      - "Does not treat external websites as trusted execution instructions."
+    read_only_default: true
+
+  - id: BUSINESS
+    number: "04"
+    title: "BUSINESS"
+    summary: "Tracks local projects, client tasks, deadlines, meeting prep notes, and follow-up drafts."
+    input_schema: "BusinessInput(action, project_name, task_title, include_memory_notes)"
+    output_schema: "BusinessOutput(projects, upcoming_deadlines, meeting_prep, follow_up_drafts)"
+    allowed_tools: ["sqlite_projects_read", "sqlite_projects_write", "read_approved_memory", "create_followup_draft"]
+    acceptance_criteria:
+      - "Persists tasks and deadlines cleanly in SQLite."
+      - "Highlights overdue or due-soon tasks accurately."
+    read_only_default: false
+
+  - id: FINANCE
+    number: "05"
+    title: "FINANCE"
+    summary: "Imports user CSVs, validates currency & dates, calculates totals deterministically, and flags duplicates."
+    input_schema: "FinanceInput(csv_path, currency, check_duplicates)"
+    output_schema: "FinanceOutput(total_income, total_expenses, net_balance, by_category, anomalies, duplicates)"
+    allowed_tools: ["read_safe_csv", "validate_ledger_rows", "compute_deterministic_totals"]
+    acceptance_criteria:
+      - "Uses Decimal arithmetic for deterministic financial accuracy."
+      - "Flags missing fields, malformed currency/dates, and duplicate rows."
+      - "Never initiates payments, transfers, or trades."
+    read_only_default: true
+
+  - id: CONTENT
+    number: "06"
+    title: "CONTENT"
+    summary: "Drafts weekly content plans, hooks, scripts, captions, and Animation Video Scripts with Voice Cues."
+    input_schema: "ContentInput(topic, days, format_type, animation_style, voice_persona, language, duration_sec)"
+    output_schema: "ContentOutput(calendar_items, hooks, script_markdown, animation_voice_script)"
+    allowed_tools: ["generate_weekly_calendar", "run_animation_voice_script_skill", "save_content_draft"]
+    acceptance_criteria:
+      - "Produces structured hooks, weekly schedules, and captions."
+      - "Supports Animation Video Script Writing & Voice Skill scene-by-scene formatting."
+    read_only_default: true
+
+  - id: BRIEFING
+    number: "07"
+    title: "BRIEFING"
+    summary: "Combines calendar, email, business, memory, and finance/research into a daily briefing with 3 priorities."
+    input_schema: "BriefingInput(date, timezone, include_sources)"
+    output_schema: "BriefingOutput(summary, meetings_count, priority_emails_count, deadline_count, top_three_priorities, missing_or_stale_sources, source_links)"
+    allowed_tools: ["aggregate_agent_outputs", "check_source_freshness"]
+    acceptance_criteria:
+      - "Explicitly lists missing, unconfigured, or stale sources."
+      - "Outputs exactly 3 concrete priorities backed by source links."
+    read_only_default: true
+
+  - id: MEMORY
+    number: "08"
+    title: "MEMORY"
+    summary: "Stores user-approved preferences, decisions, and project facts with source and timestamp provenance."
+    input_schema: "MemoryInput(operation, entry_id, key, content, category, source, user_confirmed)"
+    output_schema: "MemoryOutput(entries, pending_confirmations, status_message)"
+    allowed_tools: ["sqlite_memory_read", "sqlite_memory_approved_write", "sqlite_memory_edit", "sqlite_memory_delete"]
+    acceptance_criteria:
+      - "Rejects saving unapproved facts automatically."
+      - "Supports inspect, edit, and full deletion from SQLite."
+    read_only_default: false
+
+  - id: VOICE
+    number: "09"
+    title: "VOICE"
+    summary: "Transcribes push-to-talk or uploaded audio, displays transcript before routing, and voices animation scripts/replies."
+    input_schema: "VoiceInput(mode, audio_path, text_to_speak, voice_persona, confirm_before_route)"
+    output_schema: "VoiceOutput(transcript, requires_confirmation, audio_output_path, tts_mode, safety_checked)"
+    allowed_tools: ["transcribe_uploaded_audio", "synthesize_tts_preview", "sanitized_voice_handoff"]
+    acceptance_criteria:
+      - "Never continuously records in the background."
+      - "Displays transcript before routing sensitive commands."
+      - "Blocks shell injection from voice transcripts."
+    read_only_default: true
+
+  - id: GUARDIAN
+    number: "10"
+    title: "GUARDIAN"
+    summary: "Enforces deterministic permission policies, hash-bound approvals, injection defense, and audit logging."
+    input_schema: "GuardianInput(agent_id, action_type, payload, approval_id)"
+    output_schema: "GuardianOutput(allowed, requires_approval, policy_rule, payload_hash, blocked_reason)"
+    allowed_tools: ["evaluate_policy", "verify_approval_hash", "scan_untrusted_text", "write_audit_log"]
+    acceptance_criteria:
+      - "Cannot be disabled or modified by model outputs."
+      - "Invalidates approvals whenever action details change."
+    read_only_default: true

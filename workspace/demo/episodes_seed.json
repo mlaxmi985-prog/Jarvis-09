@@ -1,0 +1,30 @@
+[
+  {
+    "episode_id": "ep-005",
+    "episode_number": 5,
+    "series_name": "Aarav & Sheru Adventures",
+    "title": "Sheru Finds the Hidden Signal Tower",
+    "part_type": "Part 1 (Cliffhanger)",
+    "cliffhanger_hook": "Sheru's glowing orange collar blinks red as the underground hatch locks shut!",
+    "status": "Scheduled",
+    "scheduled_date": "2026-12-26",
+    "target_time_ist": "19:00 IST",
+    "platforms": ["YouTube Shorts", "Instagram Reels", "Facebook Reels"],
+    "script_id": null,
+    "notes": "Part 1 cliffhanger ready for 7:00 PM IST upload drop across Shorts & Reels."
+  },
+  {
+    "episode_id": "ep-006",
+    "episode_number": 6,
+    "series_name": "Aarav & Sheru Adventures",
+    "title": "Sheru & Aarav Escape the Vault",
+    "part_type": "Part 2 (Payoff)",
+    "cliffhanger_hook": "Follows directly from Episode 5 hatch lock; Sheru decodes the amber frequency.",
+    "status": "Scripted",
+    "scheduled_date": "2026-12-27",
+    "target_time_ist": "19:00 IST",
+    "platforms": ["YouTube Shorts", "Instagram Reels", "Facebook Reels"],
+    "script_id": null,
+    "notes": "Needs per-scene ElevenLabs/gTTS voiceover and 9:16 final clip render."
+  }
+]

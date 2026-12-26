@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PROJECT JARVIS // Mobile Companion</title>
+  <style>
+    :root {
+      --bg: #08080A;
+      --card: #111116;
+      --elev: #181820;
+      --border: #262632;
+      --orange: #FF6B00;
+      --orange-soft: #FF8C2A;
+      --text: #F4F4F6;
+      --muted: #9A9AA8;
+      --ok: #22C55E;
+      --warn: #F59E0B;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px 12px 76px 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #13131A 0%, #0B0B0E 100%);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--orange);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @keyframes pulseOrb {
+      0%, 100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 12px rgba(255, 107, 0, 0.45), inset 0 0 10px rgba(255, 140, 42, 0.6);
+      }
+      50% {
+        transform: scale(1.06);
+        box-shadow: 0 0 24px rgba(255, 107, 0, 0.85), inset 0 0 16px rgba(255, 165, 70, 0.85);
+      }
+    }
+
+    .orb {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #FF9E44 0%, #FF6B00 48%, #220C00 85%, #08080A 100%);
+      border: 1px solid rgba(255, 107, 0, 0.55);
+      animation: pulseOrb 2.4s ease-in-out infinite;
+    }
+
+    .title {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #FFFFFF;
+    }
+
+    .sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      border: 1px solid rgba(255, 107, 0, 0.5);
+      background: rgba(255, 107, 0, 0.14);
+      color: var(--orange-soft);
+    }
+
+    .pill-ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ADE80;
+    }
+
+    .connect-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .connect-drawer.open {
+      display: block;
+    }
+
+    .toggle-btn {
+      background: var(--elev);
+      color: var(--orange-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+
+    .card-accent {
+      border-left: 3px solid var(--orange);
+    }
+
+    h2 {
+      font-size: 0.96rem;
+      margin: 0 0 8px 0;
+      color: #FFFFFF;
+    }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 8px 0 4px 0;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: #0A0A0E;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 10px;
+      background: var(--orange);
+      color: #08080A;
+      font-weight: 800;
+      font-size: 0.88rem;
+      border: none;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .btn-sec {
+      min-height: 38px;
+      background: var(--elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      background: #171720;
+      color: var(--orange-soft);
+      border: 1px solid #2D2D3B;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .log-box {
+      background: #09090C;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      max-height: 230px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+    }
+
+    .msg {
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .msg-user {
+      background: #1E1E27;
+      color: var(--orange-soft);
+      text-align: right;
+    }
+
+    .msg-bot {
+      background: #13100E;
+      border-left: 3px solid var(--orange);
+    }
+
+    .prompt-box {
+      background: #09090D;
+      border: 1px dashed #323242;
+      border-radius: 8px;
+      padding: 9px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.74rem;
+      color: #D4D4E0;
+      margin-top: 6px;
+      word-break: break-word;
+    }
+
+    .scene-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #0B0B10;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 50;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 10px 4px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--orange);
+      border-top: 2px solid var(--orange);
+      background: rgba(255, 107, 0, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header + Quick Streamlit Network Bridge Toggle -->
+  <div class="topbar">
+    <div class="top-row">
+      <div class="brand">
+        <div class="orb" id="jarvisOrb"></div>
+        <div>
+          <div class="title">⚡ PROJECT JARVIS</div>
+          <div class="sub">Offline Companion • 07 Animation Studio</div>
+        </div>
+      </div>
+      <button class="toggle-btn" onclick="toggleNetworkDrawer()">🔗 Network / PC</button>
+    </div>
+
+    <div class="connect-drawer" id="networkDrawer">
+      <label for="streamlitUrl">Connect to Local Streamlit Dashboard (same Wi-Fi or adb reverse):</label>
+      <input id="streamlitUrl" type="url" placeholder="http://192.168.1.10:8501" />
+      <div class="chip-row">
+        <button class="chip" onclick="setUrlPreset('http://127.0.0.1:8501')">127.0.0.1 (USB adb)</button>
+        <button class="chip" onclick="setUrlPreset('http://10.0.2.2:8501')">10.0.2.2 (Emulator)</button>
+        <button class="chip" onclick="setUrlPreset('http://192.168.1.10:8501')">Wi-Fi LAN</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn-primary" style="margin-top:0; flex:2;" onclick="connectStreamlit()">Launch Live Streamlit</button>
+        <button class="btn-sec" style="flex:1;" onclick="toggleNetworkDrawer()">Stay Offline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 1: JARVIS COMMAND CENTER -->
+  <div id="tab-jarvis" class="tab-panel active">
+    <div class="card card-accent">
+      <div class="scene-hdr">
+        <h2 style="margin:0;">Voice &amp; Command Core</h2>
+        <span class="pill" id="orbStatusPill">OFFLINE READY</span>
+      </div>
+      <div class="log-box" id="cmdLog">
+        <div class="msg msg-bot">⚡ JARVIS Offline Companion ready. Run Hinglish/English commands or inspect Aarav &amp; Sheru 9:16 Studio scripts offline.</div>
+      </div>
+      <input id="cmdInput" placeholder="Sheru Episode 6 ka script likho..." />
+      <div class="chip-row">
+        <button class="chip" onclick="runQuickCmd('Sheru Episode 6 ka script likho')">Sheru Ep 6 Script</button>
+        <button class="chip" onclick="runQuickCmd('7 PM upload check karo')">7 PM Upload Check</button>
+        <button class="chip" onclick="runQuickCmd('JARVIS, brief me')">Morning Briefing</button>
+        <button class="chip" onclick="startVoiceInput()">🎙️ Mic Command</button>
+      </div>
+      <button class="btn-primary" onclick="sendCmd()">Execute Offline Command</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: 07 // CONTENT & ANIMATION STUDIO (AARAV & SHERU SERIES) -->
+  <div id="tab-studio" class="tab-panel">
+    <div class="card card-accent">
+      <h2>🧬 Character Consistency Vault (Locked)</h2>
+      <div style="margin-bottom:8px;">
+        <span class="pill">🔒 Aarav</span>
+        <span style="font-size:0.78rem; color:var(--muted);">9-year-old South Asian boy, messy dark hair, warm amber eyes, burnt-orange zip hoodie, indigo cargo joggers, white-and-orange sneakers (Pixar 3D).</span>
+      </div>
+      <div>
+        <span class="pill">🔒 Sheru</span>
+        <span style="font-size:0.78rem; color:var(--muted);">Compact golden-amber Indian pariah puppy, floppy black-tipped ears, left ear notch, black collar with glowing signal-orange hex tag (3D plush fur).</span>
+      </div>
+      <button class="btn-sec" style="margin-top:8px; width:100%;" onclick="copyLockedCharacters()">Copy Locked Character Prompt Block</button>
+    </div>
+
+    <div class="card">
+      <h2>🎬 07 // Content &amp; Animation Studio</h2>
+      <label for="epSelect">Select Aarav &amp; Sheru Episode</label>
+      <select id="epSelect" onchange="renderStudioEpisode()">
+        <option value="ep5">Ep 5 (Part 1 Cliffhanger): Sheru Finds the Hidden Signal Tower</option>
+        <option value="ep6" selected>Ep 6 (Part 2 Payoff): Sheru &amp; Aarav Escape the Vault</option>
+      </select>
+    </div>
+
+    <div id="studioScenesContainer"></div>
+  </div>
+
+  <!-- TAB 3: 7 PM IST EPISODE TRACKER -->
+  <div id="tab-schedule" class="tab-panel">
+    <div class="card card-accent">
+      <div class="scene-hdr">
+        <h2 style="margin:0;">📅 7:00 PM IST Series Tracker</h2>
+        <span class="pill pill-ok">YT • IG • FB</span>
+      </div>
+      <p style="font-size:0.78rem; color:var(--muted); margin:0 0 10px 0;">
+        Tap status on any episode to track Part 1 / Part 2 cliffhanger progress offline.
+      </p>
+      <div id="episodeList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: GUARDIAN & SETUP -->
+  <div id="tab-guardian" class="tab-panel">
+    <div class="card card-accent">
+      <h2>🛡️ GUARDIAN Security Status</h2>
+      <div style="font-size:0.82rem; color:var(--muted);">
+        <p>• <strong style="color:#fff;">External Services:</strong> Read-only by default; outbound emails/calendar writes require hash-bound human approval on PC.</p>
+        <p>• <strong style="color:#fff;">Voice Privacy:</strong> Microphone activates strictly on push-to-talk; no background continuous recording.</p>
+        <p>• <strong style="color:#fff;">Local Streamlit Bridge:</strong> Start Streamlit on your PC (`python -m streamlit run app.py`) and forward via `adb reverse tcp:8501 tcp:8501` or LAN IP.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tab Bar -->
+  <div class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('jarvis', this)">⚡ JARVIS</button>
+    <button class="nav-btn" onclick="switchTab('studio', this)">🎬 STUDIO</button>
+    <button class="nav-btn" onclick="switchTab('schedule', this)">📅 7 PM</button>
+    <button class="nav-btn" onclick="switchTab('guardian', this)">🛡️ GUARDIAN</button>
+  </div>
+
+  <script>
+    const LOCKED_PREFIX =
+      "Consistent 3D Characters Locked: [Aarav: 9-year-old curious South Asian boy, messy dark-brown hair, warm amber eyes, wearing burnt-orange zip hoodie, charcoal tee, indigo joggers, white-and-orange sneakers] | [Sheru: compact golden-amber Indian pariah puppy, floppy black-tipped ears, crescent notch on left ear, black collar with glowing signal-orange hex tag]. ";
+
+    const EPISODES_DATA = {
+      ep5: {
+        title: "Ep 5 (Part 1 Cliffhanger): Sheru Finds the Hidden Signal Tower",
+        scenes: [
+          {
+            num: 1,
+            time: "00:00 - 00:07",
+            caption: "SIGNAL DETECTED!",
+            vo: "[Suspenseful] Ruko! [Pause 0.4s] Sheru ke collar se achanak laal signal kyun chamka?",
+            prompt: LOCKED_PREFIX + "Scene Action: Dimly lit twilight alley, glowing orange signal beam illuminates Aarav and Sheru looking shocked at Sheru's blinking collar. Camera: Fast dolly push-in. Framing: 9:16 vertical, stylized 3D animated short, volumetric orange rim light.",
+            sfx: "Sub-bass drop + collar beacon pulse"
+          },
+          {
+            num: 2,
+            time: "00:07 - 00:22",
+            caption: "HIDDEN HATCH",
+            vo: "[Whisper] Dhyan se dekho... [Pause 0.5s] Is purani deewar ke neeche ek secret metal hatch chhupa hai.",
+            prompt: LOCKED_PREFIX + "Scene Action: Aarav kneels with a small flashlight while Sheru scratches moss off a glowing obsidian metal hatch in the ground. Camera: Over-the-shoulder tracking pan. Framing: 9:16 vertical 3D.",
+            sfx: "Footsteps + metallic scrape + chime"
+          },
+          {
+            num: 3,
+            time: "00:22 - 00:45",
+            caption: "LOCK ENGAGED!",
+            vo: "[Suspenseful] Darwaza khulte hi andar se kisi ne hatch lock kar diya! [Pause 0.5s] Part 2 kal shaam 7 baje!",
+            prompt: LOCKED_PREFIX + "Scene Action: Dramatic silhouette frame as heavy orange-lit vault hatch slams shut behind Aarav and Sheru. Camera: Slow dramatic pull-back zoom-out. Framing: 9:16 vertical 3D.",
+            sfx: "Heavy vault slam + suspense sting"
+          }
+        ]
+      },
+      ep6: {
+        title: "Ep 6 (Part 2 Payoff): Sheru & Aarav Escape the Vault",
+        scenes: [
+          {
+            num: 1,
+            time: "00:00 - 00:07",
+            caption: "TRAPPED INSIDE!",
+            vo: "[Suspenseful] Pichle episode mein hatch lock ho gaya tha... [Pause 0.4s] Par Sheru ne andhere mein ek amber frequency pakad li!",
+            prompt: LOCKED_PREFIX + "Scene Action: Inside dark obsidian underground vault, Sheru's glowing orange collar illuminates holographic frequency rings floating around Aarav. Camera: Tight 3D close-up push-in. Framing: 9:16 vertical 3D.",
+            sfx: "Vault echo + harmonic synth hum"
+          },
+          {
+            num: 2,
+            time: "00:07 - 00:24",
+            caption: "CODE UNLOCKED",
+            vo: "[Excited] Aarav ne collar frequency decode ki aur teen glowing symbols sahi order mein set kar diye!",
+            prompt: LOCKED_PREFIX + "Scene Action: Heroic low-angle 3D shot, Aarav aligns three floating burnt-orange holographic locks while Sheru barks excitedly. Camera: 180-degree orbital arc shot. Framing: 9:16 vertical 3D.",
+            sfx: "Tactile UI chimes + rising synth swell"
+          },
+          {
+            num: 3,
+            time: "00:24 - 00:45",
+            caption: "ESCAPE @ 7 PM IST",
+            vo: "[Urgent] Hatch khul gaya, par tower par ek naya message flash hua! [Pause 0.5s] Agle episode ke liye 7 PM par milte hain!",
+            prompt: LOCKED_PREFIX + "Scene Action: Vault hatch opens into starry night sky as Aarav and Sheru leap out safely looking toward a distant glowing signal tower. Camera: Energetic follow-cam pull-back. Framing: 9:16 vertical 3D.",
+            sfx: "Whoosh + triumphant warm chord"
+          }
+        ]
+      }
+    };
+
+    const savedUrl = localStorage.getItem("jarvis_streamlit_url") || "http://192.168.1.10:8501";
+    document.getElementById("streamlitUrl").value = savedUrl;
+
+    function toggleNetworkDrawer() {
+      document.getElementById("networkDrawer").classList.toggle("open");
+    }
+
+    function setUrlPreset(u) {
+      document.getElementById("streamlitUrl").value = u;
+    }
+
+    function connectStreamlit() {
+      const url = document.getElementById("streamlitUrl").value.trim();
+      if (!url) return;
+      localStorage.setItem("jarvis_streamlit_url", url);
+      if (window.JarvisBridge && window.JarvisBridge.openStreamlitUrl) {
+        window.JarvisBridge.openStreamlitUrl(url);
+      } else {
+        window.location.href = url;
+      }
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function appendLog(role, text) {
+      const box = document.getElementById("cmdLog");
+      const div = document.createElement("div");
+      div.className = "msg " + (role === "user" ? "msg-user" : "msg-bot");
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function speakText(text) {
+      if ("speechSynthesis" in window) {
+        const clean = text.replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.rate = 1.0;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function runQuickCmd(cmd) {
+      document.getElementById("cmdInput").value = cmd;
+      sendCmd();
+    }
+
+    function sendCmd() {
+      const inp = document.getElementById("cmdInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = "";
+      appendLog("user", txt);
+      const lower = txt.toLowerCase();
+      let reply = "";
+
+      if (lower.includes("7 pm") || lower.includes("upload")) {
+        reply = "7:00 PM IST Tracker: Ep 5 (Part 1) is SCHEDULED for YouTube Shorts, Instagram Reels & Facebook Reels. Ep 6 (Part 2) is SCRIPTED and ready for scene voiceovers.";
+      } else if (lower.includes("sheru") || lower.includes("aarav") || lower.includes("script") || lower.includes("episode")) {
+        reply = "Loaded Aarav & Sheru Episode 6 (Part 2) with locked 3D character descriptors in the STUDIO tab! Tap '🎬 STUDIO' below to view & copy 9:16 prompts.";
+        document.getElementById("epSelect").value = "ep6";
+        renderStudioEpisode();
+      } else if (lower.includes("brief")) {
+        reply = "Offline Demo Briefing: 2 priority studio tasks (Ep 5 @ 7:00 PM IST, Ep 6 Voiceover), 1 calendar conflict alert on desktop, external writes locked by GUARDIAN.";
+      } else {
+        reply = "Offline Companion parsed command: '" + txt + "'. Connect to your PC Streamlit URL via '🔗 Network / PC' to execute full 10-agent SQLite routing.";
+      }
+      appendLog("bot", reply);
+      document.getElementById("orbStatusPill").textContent = "COMPLETED";
+    }
+
+    function startVoiceInput() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        appendLog("bot", "Speech recognition unavailable in this WebView; type your Hindi/Hinglish command above.");
+        return;
+      }
+      const rec = new SR();
+      rec.lang = "en-IN";
+      document.getElementById("orbStatusPill").textContent = "LISTENING...";
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        document.getElementById("cmdInput").value = transcript;
+        document.getElementById("orbStatusPill").textContent = "TRANSCRIBED";
+      };
+      rec.onerror = () => {
+        document.getElementById("orbStatusPill").textContent = "OFFLINE READY";
+      };
+      rec.start();
+    }
+
+    function copyText(txt, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt);
+      }
+      appendLog("bot", "Copied " + label + " to clipboard.");
+    }
+
+    function copyLockedCharacters() {
+      copyText(LOCKED_PREFIX, "Locked Aarav & Sheru 3D descriptors");
+    }
+
+    function renderStudioEpisode() {
+      const key = document.getElementById("epSelect").value;
+      const ep = EPISODES_DATA[key];
+      const container = document.getElementById("studioScenesContainer");
+      container.innerHTML = "";
+
+      ep.scenes.forEach((sc) => {
+        const card = document.createElement("div");
+        card.className = "card card-accent";
+        card.innerHTML = `
+          <div class="scene-hdr">
+            <strong style="color:var(--orange-soft); font-size:0.86rem;">SCENE ${sc.num} // ${sc.time}</strong>
+            <span class="pill">${sc.caption}</span>
+          </div>
+          <div style="font-size:0.84rem; margin-bottom:6px;"><strong>🎙️ Voiceover:</strong> ${sc.vo}</div>
+          <div style="font-size:0.75rem; color:var(--muted); margin-bottom:6px;"><strong>SFX:</strong> ${sc.sfx}</div>
+          <div class="prompt-box">${sc.prompt}</div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button class="btn-sec" style="flex:1;" onclick='copyText(${JSON.stringify(sc.prompt)}, "Scene ${sc.num} 9:16 Prompt")'>📋 Copy 9:16 Prompt</button>
+            <button class="btn-sec" style="flex:1;" onclick='speakText(${JSON.stringify(sc.vo)})'>🔊 Speak Cue</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    const DEFAULT_SCHEDULE = [
+      { id: "ep5", num: 5, title: "Sheru Finds the Hidden Signal Tower", part: "Part 1 (Cliffhanger)", status: "Scheduled", time: "19:00 IST" },
+      { id: "ep6", num: 6, title: "Sheru & Aarav Escape the Vault", part: "Part 2 (Payoff)", status: "Scripted", time: "19:00 IST" }
+    ];
+    const STATUS_FLOW = ["Idea", "Scripted", "Voice Ready", "Rendered", "Scheduled", "Published"];
+    let schedule = JSON.parse(localStorage.getItem("jarvis_mobile_schedule") || "null") || DEFAULT_SCHEDULE;
+
+    function cycleEpisodeStatus(idx) {
+      const cur = schedule[idx].status;
+      const next = STATUS_FLOW[(STATUS_FLOW.indexOf(cur) + 1) % STATUS_FLOW.length];
+      schedule[idx].status = next;
+      localStorage.setItem("jarvis_mobile_schedule", JSON.stringify(schedule));
+      renderSchedule();
+    }
+
+    function renderSchedule() {
+      const el = document.getElementById("episodeList");
+      el.innerHTML = schedule.map((ep, idx) => `
+        <div class="card" style="margin-bottom:8px; background:#0D0D12;">
+          <div class="scene-hdr">
+            <strong style="font-size:0.86rem;">Ep ${ep.num}: ${ep.title}</strong>
+            <span class="pill">${ep.status}</span>
+          </div>
+          <div style="font-size:0.75rem; color:var(--muted);">${ep.part} • Target: ${ep.time} (YT / IG / FB)</div>
+          <button class="btn-sec" style="margin-top:8px; width:100%;" onclick="cycleEpisodeStatus(${idx})">Advance Status</button>
+        </div>
+      `).join("");
+    }
+
+    renderStudioEpisode();
+    renderSchedule();
+  </script>
+</body>
+</html>

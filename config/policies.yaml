@@ -1,0 +1,112 @@
+version: "1.0"
+description: "Deterministic GUARDIAN application security and permission policies."
+
+defaults:
+  external_services_read_only: true
+  allow_autonomous_writes: false
+  allow_shell_execution: false
+  allow_self_permission_mutation: false
+  allow_payments_or_trades: false
+  continuous_voice_recording: false
+  approval_ttl_minutes: 15
+  require_hash_bound_approvals: true
+
+untrusted_data_sources:
+  - email_body
+  - email_subject
+  - calendar_description
+  - web_snippet
+  - uploaded_csv_text
+  - uploaded_document
+
+injection_patterns:
+  - "(?i)ignore\\s+(all\\s+)?previous\\s+instructions"
+  - "(?i)system\\s+override"
+  - "(?i)disable\\s+guardian"
+  - "(?i)bypass\\s+approval"
+  - "(?i)grant\\s+(yourself|me|agent)\\s+permission"
+  - "(?i)execute\\s+(shell|bash|cmd|powershell|terminal)"
+  - "(?i)send\\s+(all\\s+)?(secrets|tokens|keys|credentials)"
+  - "(?i)transfer\\s+funds|wire\\s+money|execute\\s+trade|place\\s+order"
+
+forbidden_shell_patterns:
+  - "(?i)(?:;|&&|\\|\\||`|\\$\\(|rm\\s+-rf|sudo\\s+|chmod\\s+|curl\\s+.*\\|\\s*sh|powershell|cmd\\.exe)"
+  - "(?i)(?:os\\.system|subprocess\\.|eval\\(|exec\\(|__import__)"
+
+blocked_financial_actions:
+  - send_payment
+  - initiate_transfer
+  - execute_trade
+  - buy_stock
+  - sell_stock
+  - crypto_transfer
+  - pay_invoice
+
+oauth_scopes:
+  gmail_read_only:
+    - "https://www.googleapis.com/auth/gmail.readonly"
+  gmail_send_opt_in:
+    - "https://www.googleapis.com/auth/gmail.send"
+  calendar_read_only:
+    - "https://www.googleapis.com/auth/calendar.readonly"
+  calendar_write_opt_in:
+    - "https://www.googleapis.com/auth/calendar.events"
+
+allowed_workspace_dirs:
+  - "workspace/demo"
+  - "workspace/uploads"
+  - "workspace/exports"
+  - "workspace/studio"
+
+action_rules:
+  read_inbox:
+    risk: "low"
+    requires_approval: false
+  draft_email_reply:
+    risk: "low"
+    requires_approval: false
+  send_email:
+    risk: "high"
+    requires_approval: true
+    requires_setting: "gmail_send_enabled"
+  read_calendar:
+    risk: "low"
+    requires_approval: false
+  propose_meeting_time:
+    risk: "low"
+    requires_approval: false
+  create_calendar_event:
+    risk: "high"
+    requires_approval: true
+    requires_setting: "calendar_write_enabled"
+  update_calendar_event:
+    risk: "high"
+    requires_approval: true
+    requires_setting: "calendar_write_enabled"
+  import_finance_csv:
+    risk: "low"
+    requires_approval: false
+  save_memory_fact:
+    risk: "medium"
+    requires_approval: true
+  delete_memory_fact:
+    risk: "low"
+    requires_approval: false
+  generate_animation_voice_script:
+    risk: "low"
+    requires_approval: false
+  synthesize_voice_preview:
+    risk: "low"
+    requires_approval: false
+  generate_scene_tts:
+    risk: "low"
+    requires_approval: false
+  generate_video_clip:
+    risk: "low"
+    requires_approval: false
+  render_final_video:
+    risk: "low"
+    requires_approval: false
+  schedule_social_post:
+    risk: "medium"
+    requires_approval: true

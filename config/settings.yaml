@@ -1,0 +1,35 @@
+app:
+  name: "PROJECT JARVIS"
+  subtitle: "Personal AI Operating System"
+  mode: "demo" # "demo" (offline synthetic) or "hybrid" (demo + authorized read-only integrations)
+  timezone: "Asia/Kolkata"
+  retention_days: 30
+  scheduled_briefing:
+    enabled: false
+    cron: "0 8 * * 1-5"
+    timezone: "Asia/Kolkata"
+
+budgets:
+  max_retries: 2
+  max_tasks_per_run: 10
+  max_runtime_seconds: 30.0
+  max_api_spend_usd: 0.50
+
+integrations:
+  gmail_read_enabled: false
+  gmail_send_enabled: false      # Requires separate explicit opt-in + human approval
+  calendar_read_enabled: false
+  calendar_write_enabled: false  # Requires separate explicit opt-in + human approval
+  research_web_enabled: false    # Default offline curated sources only
+  whisper_enabled: false
+  whisper_model: "base"
+  tts_enabled: false
+  tts_voice: "generic"
+  claude_code_auto_invoke: false # Dashboard does NOT silently invoke Claude Code CLI
+
+paths:
+  db_path: "workspace/db/jarvis.db"
+  token_dir: "workspace/tokens"
+  demo_dir: "workspace/demo"
+  uploads_dir: "workspace/uploads"
+  exports_dir: "workspace/exports"

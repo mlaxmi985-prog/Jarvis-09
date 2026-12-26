@@ -1,0 +1,35 @@
+# Core Local Application & Dashboard
+streamlit>=1.40.0
+pydantic>=2.7.0
+PyYAML>=6.0.1
+pandas>=2.2.0
+python-dotenv>=1.0.1
+requests>=2.31.0
+
+# Testing
+pytest>=8.0.0
+
+# ------------------------------------------------------------------------------
+# OPTIONAL STUDIO & INTEGRATION DEPENDENCIES
+# ------------------------------------------------------------------------------
+# Voice-Over TTS Providers:
+#   gTTS>=2.5.1                  # Google Translate TTS (MP3 export, zero API key)
+#   elevenlabs>=1.9.0            # Optional SDK (or uses direct HTTPS REST via requests)
+#
+# Video Auto-Clip Stitcher & Subtitle Overlay:
+#   moviepy>=2.0.0               # Optional Python fallback when ffmpeg CLI isn't used directly
+#   (Recommended OS binary: ffmpeg on PATH for fast 9:16 clip concat + SRT burn-in)
+#
+# Google Gmail & Calendar Read-Only / OAuth:
+#   google-api-python-client>=2.140.0
+#   google-auth-httplib2>=0.2.0
+#   google-auth-oauthlib>=1.2.1
+#
+# Local Speech Transcription (Whisper):
+#   openai-whisper>=20231117
+#
+# Local Offline Text-to-Speech:
+#   pyttsx3>=2.90
+#
+# Secure OS Keyring Token Storage:
+#   keyring>=25.0.0

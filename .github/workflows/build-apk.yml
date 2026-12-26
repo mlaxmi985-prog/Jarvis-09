@@ -1,186 +1,37 @@
-name: Build JARVIS Live APK
-on: [push, workflow_dispatch]
+name: Build JARVIS Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          7z x -y archiveNew.7z
-          echo 'dependencies { implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")) }' >> app/build.gradle
-          mkdir -p app/src/main/assets
-          find app/src/main -type f \( -name "*.kt" -o -name "*.java" \) -exec sed -i 's|http://localhost:[0-9]*|file:///android_asset/index.html|g; s|http://127.0.0.1:[0-9]*|file:///android_asset/index.html|g' {} +
-          cat << 'EOF' > app/src/main/assets/index.html
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>JARVIS OS</title>
-          <style>
-            * { box-sizing: border-box; font-family: sans-serif; }
-            body { background: #0d0d0d; color: #fff; margin: 0; padding: 10px; }
-            .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-            .tab { flex: 1; padding: 10px; background: #1a1a1a; color: #aaa; border: 1px solid #333; border-radius: 8px; text-align: center; font-weight: bold; font-size: 13px; }
-            .tab.active { background: #ff6600; color: #000; border-color: #ff6600; }
-            .panel { display: none; background: #161616; padding: 12px; border-radius: 10px; border: 1px solid #2a2a2a; }
-            .panel.active { display: block; }
-            input, textarea, button { width: 100%; margin-top: 8px; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #0d0d0d; color: #fff; font-size: 14px; }
-            button { background: #ff6600; color: #000; font-weight: bold; border: none; }
-            #chatBox { height: 260px; overflow-y: auto; background: #0a0a0a; padding: 10px; border-radius: 8px; border: 1px solid #222; font-size: 14px; white-space: pre-wrap; }
-            .msg { margin-bottom: 8px; padding: 8px; border-radius: 6px; }
-            .user { background: #262626; text-align: right; color: #ff9933; }
-            .bot { background: #1a120b; border-left: 3px solid #ff6600; }
-            .task-item { display: flex; justify-content: space-between; align-items: center; background: #1f1f1f; padding: 8px 10px; border-radius: 6px; margin-top: 6px; }
-            .del-btn { width: auto; margin: 0; padding: 4px 10px; background: #dc2626; color: #fff; font-size: 12px; }
-            canvas { width: 100%; max-height: 300px; object-fit: contain; background: #000; margin-top: 10px; border-radius: 8px; }
-            a#dlBtn { display: none; text-align: center; background: #22c55e; color: #000; padding: 10px; border-radius: 8px; text-decoration: none; font-weight: bold; margin-top: 10px; }
-          </style>
-          </head>
-          <body>
-            <div class="tabs">
-              <div class="tab active" onclick="showTab('chat', this)">JARVIS AI</div>
-              <div class="tab" onclick="showTab('tasks', this)">TASKS</div>
-              <div class="tab" onclick="showTab('video', this)">VIDEO</div>
-            </div>
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-            <div id="chat" class="panel active">
-              <div id="chatBox"><div class="msg bot">JARVIS OS Online. Live AI Ready!</div></div>
-              <input id="chatInput" placeholder="Command ya sawal likho...">
-              <button onclick="sendMsg()">Send</button>
-              <input id="apiKey" type="password" placeholder="Gemini API Key" oninput="localStorage.setItem('jarvis_key', this.value.trim())">
-            </div>
-
-            <div id="tasks" class="panel">
-              <input id="taskInput" placeholder="Naya task ya note likho...">
-              <button onclick="addTask()">Save Offline</button>
-              <div id="taskList"></div>
-            </div>
-
-            <div id="video" class="panel">
-              <input type="file" id="imgInput" accept="image/*" multiple>
-              <textarea id="scriptInput" rows="3" placeholder="Subtitles (Har line = 1 scene)"></textarea>
-              <button id="genBtn" onclick="makeVideo()">Generate 9:16 Video</button>
-              <div id="vStatus" style="color:#ff9933;font-size:12px;margin-top:6px;text-align:center;">Ready</div>
-              <canvas id="canvas" width="720" height="1280"></canvas>
-              <a id="dlBtn" download="jarvis-video.webm">Download Video</a>
-            </div>
-
-            <script>
-           const DEFAULT_KEY = '';
-
-              document.getElementById('apiKey').value = localStorage.getItem('jarvis_key') || DEFAULT_KEY;
-
-              function showTab(id, el) {
-                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-                document.getElementById(id).classList.add('active');
-                el.classList.add('active');
-              }
-
-              async function sendMsg() {
-                const inp = document.getElementById('chatInput');
-                const box = document.getElementById('chatBox');
-                const key = document.getElementById('apiKey').value.trim() || DEFAULT_KEY;
-                const txt = inp.value.trim();
-                if (!txt) return;
-                box.innerHTML += `<div class="msg user">${txt}</div>`;
-                inp.value = '';
-                box.scrollTop = box.scrollHeight;
-
-                const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
-
-                  try {
-                    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        'x-goog-api-key': key
-                      },
-                      body: JSON.stringify({ contents: [{ parts: [{ text: txt }] }] })
-                    });
-                    const data = await res.json();
-                    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Error: " + (data?.error?.message || "Key check karo."));
-                    box.innerHTML += `<div class="msg bot">${reply}</div>`;
-                  } catch (e) {
-                    box.innerHTML += `<div class="msg bot">Network error: ${e.message}</div>`;
-                  }
-                } else {
-                  let reply = "Offline Mode: Time " + new Date().toLocaleTimeString();
-                  box.innerHTML += `<div class="msg bot">${reply}</div>`;
-                }
-                box.scrollTop = box.scrollHeight;
-              }
-
-              let tasks = JSON.parse(localStorage.getItem('jarvis_tasks') || '[]');
-              function renderTasks() {
-                const list = document.getElementById('taskList');
-                list.innerHTML = tasks.map((t, i) => `<div class="task-item"><span>${t}</span><button class="del-btn" onclick="delTask(${i})">X</button></div>`).join('');
-              }
-              function addTask() {
-                const inp = document.getElementById('taskInput');
-                if (!inp.value.trim()) return;
-                tasks.push(inp.value.trim());
-                localStorage.setItem('jarvis_tasks', JSON.stringify(tasks));
-                inp.value = '';
-                renderTasks();
-              }
-              function delTask(i) {
-                tasks.splice(i, 1);
-                localStorage.setItem('jarvis_tasks', JSON.stringify(tasks));
-                renderTasks();
-              }
-              renderTasks();
-
-              async function makeVideo() {
-                const files = document.getElementById('imgInput').files;
-                const lines = document.getElementById('scriptInput').value.split('\n').filter(l => l.trim());
-                const st = document.getElementById('vStatus');
-                const dl = document.getElementById('dlBtn');
-                if (!files.length) return alert("Pehle photo select karo!");
-                st.innerText = "Recording..."; dl.style.display = 'none';
-                const canvas = document.getElementById('canvas');
-                const ctx = canvas.getContext('2d');
-                const imgs = await Promise.all([...files].map(f => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = URL.createObjectURL(f); })));
-                const rec = new MediaRecorder(canvas.captureStream(24), { mimeType: 'video/webm' });
-                const chunks = [];
-                rec.ondataavailable = e => chunks.push(e.data);
-                rec.onstop = () => {
-                  dl.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-                  dl.style.display = 'block'; st.innerText = "Video Ready!";
-                };
-                rec.start();
-                const total = Math.max(imgs.length, lines.length || 1);
-                for (let s = 0; s < total; s++) {
-                  const img = imgs[s % imgs.length], cap = lines[s] || "";
-                  for (let f = 0; f < 60; f++) {
-                    const sc = 1 + (f / 60) * 0.1;
-                    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 720, 1280);
-                    const r = Math.max(720 / img.width, 1280 / img.height) * sc;
-                    ctx.drawImage(img, (720 - img.width * r) / 2, (1280 - img.height * r) / 2, img.width * r, img.height * r);
-                    if (cap) {
-                      ctx.font = "bold 42px sans-serif"; ctx.textAlign = "center";
-                      ctx.fillStyle = "#ff8800"; ctx.strokeStyle = "#000"; ctx.lineWidth = 6;
-                      ctx.strokeText(cap, 360, 1120, 650); ctx.fillText(cap, 360, 1120, 650);
-                    }
-                    await new Promise(res => setTimeout(res, 40));
-                  }
-                }
-                rec.stop();
-              }
-            </script>
-          </body>
-          </html>
-          EOF
-      - uses: actions/setup-java@v5
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '17'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        working-directory: android_app
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload app-debug.apk Artifact
+        uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.7'
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PROJECT-JARVIS-LIVE-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: jarvis-app-debug-apk
+          path: android_app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

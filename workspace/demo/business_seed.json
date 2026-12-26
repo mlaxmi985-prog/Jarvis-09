@@ -1,0 +1,63 @@
+{
+  "projects": [
+    {
+      "id": "proj-meridian",
+      "name": "Meridian AI Onboarding Launch",
+      "client": "Meridian Labs",
+      "status": "active",
+      "deadline": "2026-12-27",
+      "owner": "Founder",
+      "notes": "Phase 1 scope locked with Aarav; awaiting final sign-off before animation launch."
+    },
+    {
+      "id": "proj-northstar",
+      "name": "Northstar 60s Animation Explainer",
+      "client": "Northstar Studio",
+      "status": "active",
+      "deadline": "2026-12-29",
+      "owner": "Creative Director",
+      "notes": "2D vector animation + Hinglish/English voiceover script pacing review."
+    },
+    {
+      "id": "proj-jarvis-os",
+      "name": "Project Jarvis Local OS v1",
+      "client": "Internal",
+      "status": "in_progress",
+      "deadline": "2027-01-05",
+      "owner": "Owner",
+      "notes": "Verify all 10 agents, GUARDIAN approval gates, and voice script studio."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-101",
+      "project_id": "proj-meridian",
+      "title": "Confirm Meridian Phase 1 sign-off before 4:00 PM IST",
+      "status": "pending",
+      "priority": "high",
+      "due_date": "2026-12-26",
+      "assignee": "Me",
+      "source_link": "demo://business/task-101"
+    },
+    {
+      "id": "task-102",
+      "project_id": "proj-northstar",
+      "title": "Refine Scene 3 voiceover timing & SSML pauses for 60s explainer",
+      "status": "in_progress",
+      "priority": "high",
+      "due_date": "2026-12-27",
+      "assignee": "Me",
+      "source_link": "demo://business/task-102"
+    },
+    {
+      "id": "task-103",
+      "project_id": "proj-jarvis-os",
+      "title": "Audit OAuth read-only scopes and revoke test tokens post-QA",
+      "status": "pending",
+      "priority": "medium",
+      "due_date": "2026-12-30",
+      "assignee": "Me",
+      "source_link": "demo://business/task-103"
+    }
+  ]
+}

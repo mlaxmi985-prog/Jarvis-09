@@ -1,0 +1,35 @@
+[
+  {
+    "id": "mem-001",
+    "key": "preferred_briefing_time",
+    "content": "Deliver Morning Briefing at 08:00 AM Asia/Kolkata with exactly three prioritized actions.",
+    "category": "preference",
+    "source": "user-confirmed-onboarding",
+    "approved": true,
+    "approved_by": "user",
+    "created_at": "2026-12-24T08:00:00Z",
+    "updated_at": "2026-12-24T08:00:00Z"
+  },
+  {
+    "id": "mem-002",
+    "key": "meridian_launch_note",
+    "content": "Meridian Labs Phase 1 uses local SQLite storage first and delays paid CRM sync until Q1.",
+    "category": "project_fact",
+    "source": "approved-project-notes://meridian-dec-24",
+    "approved": true,
+    "approved_by": "user",
+    "created_at": "2026-12-24T12:15:00Z",
+    "updated_at": "2026-12-24T12:15:00Z"
+  },
+  {
+    "id": "mem-003",
+    "key": "animation_voice_style",
+    "content": "Default animation explainer pacing is 135-140 WPM with crisp visual transitions every 5 seconds.",
+    "category": "creative_preference",
+    "source": "user-confirmed-studio-preset",
+    "approved": true,
+    "approved_by": "user",
+    "created_at": "2026-12-25T10:30:00Z",
+    "updated_at": "2026-12-25T10:30:00Z"
+  }
+]

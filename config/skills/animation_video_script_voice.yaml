@@ -1,0 +1,60 @@
+skill:
+  id: "animation-video-script-voice"
+  name: "Animation Video Script Writing & Voice Skill"
+  version: "1.0.0"
+  default_wpm: 135
+  supported_languages:
+    - "English"
+    - "Hinglish"
+    - "Hindi"
+  aspect_ratios:
+    - "9:16 (Reels / Shorts)"
+    - "16:9 (YouTube / Explainer)"
+    - "1:1 (Social Feed)"
+  animation_styles:
+    2d_explainer:
+      label: "2D Vector Explainer"
+      visual_grammar: "Clean flat shapes, kinetic typography, smooth slide/scale transitions, icon morphs"
+      pacing_wpm: 140
+    3d_pixar_motion:
+      label: "3D Motion / Stylized Character"
+      visual_grammar: "Dynamic tracking shots, expressive character staging, warm rim lighting, depth-of-field rack focus"
+      pacing_wpm: 130
+    anime_motion_comic:
+      label: "Anime / Motion Comic"
+      visual_grammar: "Dramatic low-angle Dutch tilts, speed lines, impact frames, parallax layered panels"
+      pacing_wpm: 145
+    whiteboard_sketch:
+      label: "Whiteboard & Diagram Sketch"
+      visual_grammar: "Hand-drawn ink strokes, progressive mind-map reveal, highlighter callouts"
+      pacing_wpm: 135
+    shorts_kinetic_reels:
+      label: "9:16 Kinetic Shorts / Reels"
+      visual_grammar: "Fast 2-second visual pattern interrupts, bold center captions, punchy zoom cuts"
+      pacing_wpm: 155
+  voice_personas:
+    jarvis_strategist:
+      label: "JARVIS Crisp Strategist"
+      tone: "Confident, composed, precise, intelligent AI cadence"
+      rate_wpm: 140
+      ssml_style: "calm-authoritative"
+    warm_storyteller:
+      label: "Warm Storyteller"
+      tone: "Empathetic, immersive, conversational warmth with thoughtful pauses"
+      rate_wpm: 125
+      ssml_style: "warm-narrative"
+    high_energy_creator:
+      label: "High-Energy Creator"
+      tone: "Punchy, enthusiastic, upward inflection on hooks and pattern interrupts"
+      rate_wpm: 155
+      ssml_style: "upbeat-creator"
+    cinematic_trailer:
+      label: "Cinematic Trailer Narrator"
+      tone: "Deep, measured, dramatic gravity with intentional beat pauses"
+      rate_wpm: 115
+      ssml_style: "dramatic-deep"
+    hinglish_guide:
+      label: "Hinglish Friendly Guide"
+      tone: "Relatable everyday Hinglish flow blending clear Hindi emotion with crisp English tech terms"
+      rate_wpm: 140
+      ssml_style: "conversational-hinglish"

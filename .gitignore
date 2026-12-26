@@ -1,0 +1,52 @@
+# Python / Virtualenv
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & Environment
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+client_secret*.json
+credentials.json
+token.json
+token.pickle
+
+# Runtime Local State & Credentials (never commit tokens or personal DB)
+workspace/db/*.db
+workspace/db/*.sqlite
+workspace/db/*.sqlite3
+workspace/tokens/*
+!workspace/tokens/.gitkeep
+workspace/uploads/*
+!workspace/uploads/.gitkeep
+workspace/exports/*
+!workspace/exports/.gitkeep
+workspace/audio/*
+!workspace/audio/.gitkeep
+workspace/studio/*.json
+!workspace/studio/.gitkeep
+
+# Android / Mobile Wrapper Build Artifacts
+mobile_wrapper/.gradle/
+mobile_wrapper/build/
+mobile_wrapper/app/build/
+mobile_wrapper/local.properties
+android_app/.gradle/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+
+# Streamlit / OS
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db
