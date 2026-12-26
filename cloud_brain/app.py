@@ -389,28 +389,61 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
     @app.post("/studio/storyboard")
     def build_storyboard(payload: dict[str, Any]) -> dict[str, Any]:
         topic = str(payload.get("topic", "Aarav and Sheru Adventure")).strip() or "Aarav and Sheru"
+        char_bible = str(payload.get("character_bible", "")).strip()
+        prefix = f"Character & Style Bible Locked: [{char_bible}] | " if char_bible else ""
+        model = str(payload.get("model", "")).strip() or os.getenv("JARVIS_STUDIO_MODEL", "gemini-omni-1.2-flash")
+        api_key = str(payload.get("gemini_api_key", "") or os.getenv("GEMINI_API_KEY", "")).strip()
+        network_disabled = os.getenv("JARVIS_CLOUD_DISABLE_NETWORK", "") == "1"
+
+        if api_key and not network_disabled:
+            try:
+                sys_p = (
+                    "Generate a 3-scene 9:16 3D anime storyboard JSON array with keys "
+                    "scene, duration_sec, visual_prompt, voiceover_hi, sfx. "
+                    "Include Devanagari Hindi voiceover with [excited]/[dramatic]/[calm]/[pause] tags."
+                )
+                user_p = f"Topic: {topic}\n{prefix}Keep concise and high impact."
+                raw_ai = _call_gemini(api_key, model, sys_p, user_p)
+                import json as _json
+                start_i = raw_ai.find("[")
+                end_i = raw_ai.rfind("]")
+                if start_i != -1 and end_i > start_i:
+                    parsed = _json.loads(raw_ai[start_i : end_i + 1])
+                    if isinstance(parsed, list) and parsed:
+                        return {
+                            "topic": topic,
+                            "aspect_ratio": "9:16",
+                            "model": model,
+                            "character_bible_applied": bool(char_bible),
+                            "scenes": parsed,
+                        }
+            except Exception:
+                pass
+
         return {
             "topic": topic,
             "aspect_ratio": "9:16",
+            "model": "offline_storyboard",
+            "character_bible_applied": bool(char_bible),
             "scenes": [
                 {
                     "scene": 1,
                     "duration_sec": 4,
-                    "visual_prompt": f"Pixar-style 3D cinematic opening shot for {topic}, warm sunset rim light, 9:16 vertical",
-                    "voiceover_hi": f"[excited] देखिए बॉस, {topic} की यह कहानी यहीं से शुरू होती है!",
+                    "visual_prompt": f"{prefix}Pixar-style 3D anime cinematic opening shot for {topic}, warm sunset rim light, 9:16 vertical",
+                    "voiceover_hi": f"[excited] देखिए बॉस, {topic} की यह शानदार 3D कहानी अभी शुरू होती है!",
                     "sfx": "Cinematic bass riser",
                 },
                 {
                     "scene": 2,
                     "duration_sec": 5,
-                    "visual_prompt": f"Dynamic low-angle 3D tracking shot in glowing futuristic studio for {topic}, 9:16 vertical",
+                    "visual_prompt": f"{prefix}Dynamic low-angle 3D anime tracking shot in glowing futuristic world for {topic}, 9:16 vertical",
                     "voiceover_hi": "[dramatic] अचानक स्क्रीन पर एक गुप्त सिग्नल चमक उठता है। [pause]",
                     "sfx": "Hologram pulse whoosh",
                 },
                 {
                     "scene": 3,
                     "duration_sec": 4,
-                    "visual_prompt": f"Emotional close-up hero resolution shot for {topic}, volumetric cyan glow, 9:16 vertical",
+                    "visual_prompt": f"{prefix}Emotional close-up 3D hero resolution shot for {topic}, volumetric cyan glow, 9:16 vertical",
                     "voiceover_hi": "[calm] और सही सोच के साथ हर मुश्किल आसान हो जाती है।",
                     "sfx": "Warm ambient resolve chord",
                 },

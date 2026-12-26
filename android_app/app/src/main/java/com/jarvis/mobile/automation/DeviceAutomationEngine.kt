@@ -116,6 +116,7 @@ object DeviceAutomationEngine {
         val hasMessagePayload = lower.contains("saying ") ||
             lower.contains("message bhejo") ||
             lower.contains("3d animation") ||
+            lower.contains("3d anime") ||
             lower.contains("video banao")
         if (hasMessagePayload) {
             return parseCommand(cleaned)?.let { listOf(it) } ?: emptyList()
@@ -140,8 +141,8 @@ object DeviceAutomationEngine {
         if (cleaned.isEmpty()) return null
         val lower = cleaned.lowercase()
 
-        // 0. 3D Animation Video Studio voice trigger
-        Regex("""(?is)^(?:create\s+)?3d\s+animation\s+(?:video\s+)?(?:banao|bana\s*do|create|make)\s*[:\-]?\s*(.+)$""")
+        // 0. 3D Anime / Animation Video Studio voice trigger
+        Regex("""(?is)^(?:create\s+)?3d\s+(?:animation|anime|एनीमे|एनीमेशन)\s+(?:video\s+)?(?:banao|bana\s*do|create|make|बनाओ)\s*[:\-]?\s*(.+)$""")
             .find(cleaned)?.let { m ->
                 val idea = m.groupValues[1].trim()
                 if (idea.isNotBlank()) return ParsedDeviceAction.Create3dVideo(idea)

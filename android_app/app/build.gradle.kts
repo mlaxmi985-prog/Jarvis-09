@@ -114,6 +114,11 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.1.0")
 
+    // Jetpack Media3 Transformer (Master 9:16 3D Anime Studio stitch + Gallery clip merge)
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-common:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+
     // JVM Unit Tests
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

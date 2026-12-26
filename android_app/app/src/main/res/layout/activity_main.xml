@@ -227,6 +227,89 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Crash-Proof Safe Mode Banner (visible only if Safe Mode recovery triggered) -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardSafeModeBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="#2A0B0E"
+                    app:cardCornerRadius="10dp"
+                    app:strokeColor="#FF3D57"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="8dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="⚠️ SAFE MODE ACTIVE // Light Recovery Launcher"
+                            android:textColor="#FFD1D6"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnExitSafeMode"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="34dp"
+                            android:paddingLeft="8dp"
+                            android:paddingRight="8dp"
+                            android:maxLines="1"
+                            android:text="Exit Safe"
+                            android:textColor="#FF6B6B"
+                            android:textSize="10sp"
+                            app:strokeColor="#FF6B6B" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Iron-Shield Safety & Thermal Guard Strip -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvHudSafetyPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="#091B18"
+                        android:fontFamily="monospace"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="SHIELD: --%"
+                        android:textColor="#22C55E"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvHudThermalPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="#091426"
+                        android:fontFamily="monospace"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="GPU: 60FPS"
+                        android:textColor="#7DD3FC"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
                 <!-- Mood + OS Mode + Desk HUD Strip -->
                 <LinearLayout
                     android:layout_width="match_parent"

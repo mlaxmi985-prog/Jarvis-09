@@ -11,8 +11,17 @@ import com.jarvis.mobile.core.JarvisRuntime
 import com.jarvis.mobile.core.SecondBrainFts
 import com.jarvis.mobile.cyberlab.DefensiveCryptoAudit
 import com.jarvis.mobile.cyberlab.LocalOwaspSandboxServer
+import com.jarvis.mobile.data.JarvisDatabase
+import com.jarvis.mobile.ironshield.MalwareApkScanner
+import com.jarvis.mobile.ironshield.SpywareNetworkAuditor
+import com.jarvis.mobile.ironshield.JarvisVpnFirewall
 import com.jarvis.mobile.model.BrainMode
 import com.jarvis.mobile.nativecore.JarvisNativeEngine
+import com.jarvis.mobile.nativecore.JarvisRustEngine
+import com.jarvis.mobile.stability.CrashProofManager
+import com.jarvis.mobile.stability.GitHubOtaUpdater
+import com.jarvis.mobile.stability.ThermalBatteryGuard
+import com.jarvis.mobile.storage.UnlimitedStorageManager
 import com.jarvis.mobile.videostudio.JarvisVideoStudioEngine
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -20,7 +29,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Typed JSON bridge exposed as window.JarvisBridge inside the embedded Omega-Prime Suite WebView.
+ * Typed JSON bridge exposed as window.JarvisBridge inside the embedded Omega-Prime Ultimate Suite WebView.
  */
 class JarvisWebBridge(
     private val activity: MainActivity,
@@ -40,6 +49,13 @@ class JarvisWebBridge(
         val nativeTel = JarvisNativeEngine.readTelemetry()
         val perms = activity.collectPermissionStatesJson()
         val radar = runCatching { runtime.radarEngine.getHardwareRadarJson() }.getOrDefault(JSONObject())
+        val safety = runtime.computeSafetyReportSnapshot()
+        val powerGuard = ThermalBatteryGuard.evaluatePowerProfile(
+            health.batteryPct,
+            health.isCharging,
+            radar.optDouble("batteryTempC", 30.0),
+            cfg.thermalLowPowerAuto
+        )
         val decoy = cfg.decoyGuestMode
 
         val root = JSONObject()
@@ -75,6 +91,9 @@ class JarvisWebBridge(
             put("autoAttendCalls", cfg.autoAttendCalls)
             put("whatsAppAutoPilot", cfg.whatsAppAutoPilot)
             put("phishingGuardEnabled", cfg.phishingGuardEnabled)
+            put("dnsFirewallEnabled", cfg.dnsFirewallEnabled)
+            put("thermalLowPowerAuto", cfg.thermalLowPowerAuto)
+            put("otaAutoCheck", cfg.otaAutoCheck)
             put("secretSosPhrase", cfg.secretSosPhrase)
             put("sosRecordingSeconds", cfg.sosRecordingSeconds)
             put("proactiveLowBatteryPct", cfg.proactiveLowBatteryPct)
@@ -101,13 +120,29 @@ class JarvisWebBridge(
             put("isSpeaking", runtime.offlineVoice.isSpeaking || runtime.cloudVoice.isSpeaking)
             put("biometricsEnrolled", runtime.biometrics.isOwnerEnrolled())
             put("voiceSampleSaved", runtime.db.getVoiceSamplePath()?.let { File(it).exists() } ?: false)
+            put("noiseSuppressedMic", runtime.offlineVoice.lastRecordingNoiseSuppressed)
             put("pcBridgeConnected", runtime.pcBridge.isConnected)
             put("nativeCppActive", nativeTel.nativeLoaded)
+            put("rustLibLoaded", JarvisRustEngine.isRustLibLoaded)
             put("owaspLabRunning", runtime.owaspLab.isRunning)
+            put("dnsFirewallRunning", JarvisVpnFirewall.isRunning)
+            put("dnsBlockedCount", JarvisVpnFirewall.blockedCount)
+            put("safeModeActive", CrashProofManager.isSafeModeActive(activity.applicationContext))
+            put("thermalLowPower", powerGuard.lowPowerMode)
+            put("thermalReason", powerGuard.reasonHi)
             put("survivalBeaconActive", runtime.survivalEngine.isBeaconActive)
             put("moodLabel", runtime.latestEmotion.mood.labelHi)
             put("moodHex", runtime.latestEmotion.mood.orbHex)
         })
+
+        root.put("safetyReport", JSONObject().apply {
+            put("score", safety.score)
+            put("gradeLabel", safety.gradeLabel)
+            put("crimsonAlert", safety.crimsonAlert)
+            put("findings", JSONArray(safety.findings))
+        })
+
+        root.put("storageStats", UnlimitedStorageManager.readDashboardJson(activity.applicationContext))
 
         root.put("health", JSONObject().apply {
             put("batteryPct", health.batteryPct)
@@ -193,7 +228,7 @@ class JarvisWebBridge(
         root.put("cyberRank", LocalOwaspSandboxServer.computeRankTitle(totalXp))
 
         val videoArr = JSONArray()
-        runtime.db.listVideoProjects(12).forEach { vp ->
+        runtime.db.listVideoProjects().forEach { vp ->
             videoArr.put(JSONObject().apply {
                 put("id", vp.id); put("title", vp.title); put("topic", vp.topic)
                 put("mp4Path", vp.mp4Path); put("scriptJson", vp.scriptJson)
@@ -236,6 +271,47 @@ class JarvisWebBridge(
         }
         root.put("chats", chatArr)
 
+        val bibleArr = JSONArray()
+        runtime.db.listCharacterBibles().forEach { b ->
+            bibleArr.put(
+                JSONObject()
+                    .put("id", b.id)
+                    .put("name", b.name)
+                    .put("visualPrompt", b.visualPrompt)
+                    .put("stylePrompt", b.stylePrompt)
+                    .put("locked", b.locked)
+            )
+        }
+        root.put("characterBibles", bibleArr)
+
+        val scanArr = JSONArray()
+        runtime.db.listMalwareScanResults(100).forEach { s ->
+            scanArr.put(
+                JSONObject()
+                    .put("id", s.id)
+                    .put("packageName", s.packageName)
+                    .put("appName", s.appName)
+                    .put("sha256", s.sha256)
+                    .put("riskScore", s.riskScore)
+                    .put("riskReasons", s.riskReasons)
+                    .put("isSideloaded", s.isSideloaded)
+                    .put("scannedAtMs", s.scannedAtMs)
+            )
+        }
+        root.put("malwareScans", scanArr)
+
+        val domainArr = JSONArray()
+        runtime.db.listBlockedDomains().forEach { d ->
+            domainArr.put(
+                JSONObject()
+                    .put("id", d.id)
+                    .put("domain", d.domain)
+                    .put("category", d.category)
+                    .put("hitCount", d.hitCount)
+            )
+        }
+        root.put("blockedDomains", domainArr)
+
         return root.toString()
     }
 
@@ -276,6 +352,9 @@ class JarvisWebBridge(
                 autoAttendCalls = o.optBoolean("autoAttendCalls", prev.autoAttendCalls),
                 whatsAppAutoPilot = o.optBoolean("whatsAppAutoPilot", prev.whatsAppAutoPilot),
                 phishingGuardEnabled = o.optBoolean("phishingGuardEnabled", prev.phishingGuardEnabled),
+                dnsFirewallEnabled = o.optBoolean("dnsFirewallEnabled", prev.dnsFirewallEnabled),
+                thermalLowPowerAuto = o.optBoolean("thermalLowPowerAuto", prev.thermalLowPowerAuto),
+                otaAutoCheck = o.optBoolean("otaAutoCheck", prev.otaAutoCheck),
                 secretSosPhrase = o.optString("secretSosPhrase", prev.secretSosPhrase),
                 proactiveLowBatteryPct = o.optInt("proactiveLowBatteryPct", prev.proactiveLowBatteryPct),
                 pcBridgeWsUrl = o.optString("pcBridgeWsUrl", prev.pcBridgeWsUrl),
@@ -623,16 +702,19 @@ class JarvisWebBridge(
     fun runCryptoTool(op: String, input: String, passphrase: String): String {
         return runCatching {
             when (op) {
-                "sha256" -> DefensiveCryptoAudit.sha256Hex(input)
+                "sha256" -> com.jarvis.mobile.nativecore.JarvisRustEngine.sha256Bytes(input.toByteArray(Charsets.UTF_8))
                 "md5" -> DefensiveCryptoAudit.md5Hex(input)
                 "b64_enc" -> DefensiveCryptoAudit.base64Encode(input)
                 "b64_dec" -> DefensiveCryptoAudit.base64Decode(input)
                 "hex_enc" -> DefensiveCryptoAudit.toHex(input)
                 "hex_dec" -> DefensiveCryptoAudit.fromHex(input)
-                "aes_enc" -> DefensiveCryptoAudit.aesEncryptText(input, passphrase)
-                "aes_dec" -> DefensiveCryptoAudit.aesDecryptText(input, passphrase)
+                "aes_enc" -> com.jarvis.mobile.nativecore.JarvisRustEngine.aesEncryptText(input, passphrase)
+                "aes_dec" -> com.jarvis.mobile.nativecore.JarvisRustEngine.aesDecryptText(input, passphrase)
                 "jwt" -> DefensiveCryptoAudit.decodeJwt(input).toString(2)
-                "entropy" -> DefensiveCryptoAudit.analyzePasswordEntropy(input).toString(2)
+                "entropy" -> DefensiveCryptoAudit.analyzePasswordEntropy(input).apply {
+                    put("rustEntropyBits", com.jarvis.mobile.nativecore.JarvisRustEngine.passwordEntropyBits(input))
+                    put("rustLibLoaded", com.jarvis.mobile.nativecore.JarvisRustEngine.isRustLibLoaded)
+                }.toString(2)
                 else -> "Unknown op"
             }
         }.getOrElse { "Tool note: ${it.message}" }
@@ -667,11 +749,27 @@ class JarvisWebBridge(
         val cfg = runtime.db.getConfig()
         runtime.scope.launch {
             runtime.emitUi("brain_progress", JSONObject().put("status", "3D 9:16 स्क्रिप्ट और हिंदी ऑडियो बन रहा है...").toString())
-            val res = runtime.videoStudio.produceFull9x16Video(idea, cfg.fastApiServerUrl, cfg.voiceAccent) { prog ->
+            val radar = runtime.radarEngine.getHardwareRadarJson()
+            val healthNow = runtime.deviceController.getDeviceHealth()
+            val pGuard = com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(
+                healthNow.batteryPct,
+                healthNow.isCharging,
+                radar.optDouble("batteryTempC", 30.0),
+                cfg.thermalLowPowerAuto
+            )
+            val res = runtime.videoStudio.produceFull9x16Video(
+                idea = idea,
+                fastApiUrl = cfg.fastApiServerUrl,
+                accent = cfg.voiceAccent,
+                lowPower = pGuard.lowPowerMode,
+                galleryClipOverrides = runtime.pendingGalleryClips.toMap()
+            ) { prog ->
                 runtime.emitUi("brain_progress", JSONObject().put("status", prog).toString())
             }
             res.onSuccess { v ->
+                runtime.pendingGalleryClips.clear()
                 runtime.db.addVideoProject(v.title, idea, JarvisVideoStudioEngine.serializeScenesJson(v.scenes), v.mp4File.absolutePath)
+                runtime.emitUi("video_rendered", JSONObject().put("title", v.title).put("mp4Path", v.mp4File.absolutePath).put("savedGalleryUri", v.savedGalleryUri).toString())
                 runtime.emitUi("toast", JSONObject().put("message", "MP4 Ready in Movies/JARVIS_Studio (${v.scenes.size} scenes)").toString())
                 runtime.emitUi("state_refresh", "{}")
             }.onFailure { err ->
@@ -730,4 +828,124 @@ class JarvisWebBridge(
 
     @JavascriptInterface
     fun requestPermissionAction(kind: String) = activity.handlePermissionAction(kind)
+
+    @JavascriptInterface
+    fun pickGalleryClipForScene(sceneNum: Int) {
+        activity.launchGalleryClipPicker(sceneNum)
+    }
+
+    @JavascriptInterface
+    fun upsertCharacterBible(name: String, visualPrompt: String, stylePrompt: String, locked: Boolean) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        runtime.db.upsertCharacterBible(
+            com.jarvis.mobile.model.CharacterBibleEntry(
+                name = cleanName,
+                visualPrompt = visualPrompt.trim(),
+                stylePrompt = stylePrompt.trim(),
+                locked = locked
+            )
+        )
+        runtime.emitUi("toast", JSONObject().put("message", "Character Bible '$cleanName' saved & locked=$locked").toString())
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun deleteCharacterBible(id: Long) {
+        runtime.db.deleteCharacterBible(id)
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun toggleDnsFirewall(enable: Boolean) {
+        activity.toggleVpnFirewall(enable)
+    }
+
+    @JavascriptInterface
+    fun addBlockedDomain(domain: String) {
+        val clean = domain.trim().lowercase()
+        if (clean.isEmpty()) return
+        runtime.db.upsertBlockedDomain(clean, "custom-blocked")
+        runtime.emitUi("toast", JSONObject().put("message", "Blocked domain added: $clean").toString())
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun deleteBlockedDomain(id: Long) {
+        runtime.db.deleteBlockedDomain(id)
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    @JavascriptInterface
+    fun runDeepMalwareScan() {
+        runtime.scope.launch {
+            runtime.emitUi("brain_progress", JSONObject().put("status", "Iron-Shield Deep APK & Spyware Scan चल रहा है...").toString())
+            val results = com.jarvis.mobile.ironshield.MalwareApkScanner.scanAllInstalledNonSystemApps(
+                activity.applicationContext,
+                runtime.db,
+                limit = 80
+            )
+            val flagged = results.count { it.riskScore >= 55 }
+            val safety = runtime.computeSafetyReportSnapshot()
+            runtime.db.addSecurityEvent(
+                "DEEP_MALWARE_SCAN",
+                "Scanned ${results.size} apps; flagged=$flagged; safetyScore=${safety.score}% (${safety.gradeLabel})",
+                if (flagged > 0) "critical" else "info"
+            )
+            runtime.emitUi("threat_alert", JSONObject().put("active", safety.crimsonAlert).put("score", safety.score).toString())
+            runtime.emitUi(
+                "toast",
+                JSONObject().put("message", "Scan complete: ${results.size} apps scanned, $flagged suspicious (Safety ${safety.score}%)").toString()
+            )
+            runtime.emitUi("state_refresh", "{}")
+        }
+    }
+
+    @JavascriptInterface
+    fun uninstallAppPackage(pkg: String) {
+        val clean = pkg.trim()
+        if (clean.isNotEmpty()) {
+            com.jarvis.mobile.ironshield.MalwareApkScanner.launchUninstall(activity, clean)
+        }
+    }
+
+    @JavascriptInterface
+    fun clearTempRenderCache(): String {
+        val (deleted, reclaimedMb) = com.jarvis.mobile.storage.UnlimitedStorageManager.clearTempRenderCache(activity.applicationContext)
+        runtime.emitUi("toast", JSONObject().put("message", "Temp cache cleared: $deleted items ($reclaimedMb MB freed)").toString())
+        runtime.emitUi("state_refresh", "{}")
+        return JSONObject().put("deleted", deleted).put("reclaimedMb", reclaimedMb).toString()
+    }
+
+    @JavascriptInterface
+    fun exitSafeModeAndRestart() {
+        com.jarvis.mobile.stability.CrashProofManager.exitSafeMode(activity.applicationContext)
+        activity.runOnUiThread { activity.recreate() }
+    }
+
+    @JavascriptInterface
+    fun checkOtaUpdate() {
+        runtime.scope.launch {
+            val ver = runCatching {
+                @Suppress("DEPRECATION")
+                activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "1.0"
+            }.getOrDefault("1.0")
+            val res = com.jarvis.mobile.stability.GitHubOtaUpdater.checkForUpdates(ver)
+            runtime.emitUi(
+                "ota_result",
+                JSONObject()
+                    .put("currentVersion", res.currentVersion)
+                    .put("latestTagOrBuild", res.latestTagOrBuild)
+                    .put("updateAvailable", res.updateAvailable)
+                    .put("downloadPageUrl", res.downloadPageUrl)
+                    .put("summaryHi", res.summaryHi)
+                    .toString()
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun openOtaDownloadUrl(url: String) {
+        activity.openExternalUrl(url)
+    }
 }

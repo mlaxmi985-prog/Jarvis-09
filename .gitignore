@@ -49,6 +49,8 @@ android_app/app/build/
 android_app/local.properties
 android_app/app/libs/*.aar
 android_app/app/libs/*.jar
+android_app/rust_core/target/
+android_app/app/src/main/jniLibs/**/*.so
 android_app/app/src/main/assets/models/**
 !android_app/app/src/main/assets/models/.gitkeep
 

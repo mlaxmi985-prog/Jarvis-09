@@ -167,6 +167,34 @@ data class VideoStudioProject(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
+data class MalwareScanResult(
+    val id: Long = 0,
+    val packageName: String,
+    val appName: String,
+    val sha256: String,
+    val riskScore: Int,
+    val riskReasons: String,
+    val isSideloaded: Boolean,
+    val scannedAtMs: Long = System.currentTimeMillis()
+)
+
+data class DnsBlockEntry(
+    val id: Long = 0,
+    val domain: String,
+    val category: String,
+    val hitCount: Int = 0,
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
+data class CharacterBibleEntry(
+    val id: Long = 0,
+    val name: String,
+    val visualPrompt: String,
+    val stylePrompt: String,
+    val locked: Boolean = true,
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
 data class ApiAndPersonaConfig(
     val userName: String = "Boss",
     val brainMode: String = "auto",
@@ -177,7 +205,7 @@ data class ApiAndPersonaConfig(
     val onlineProvider: String = "gemini", // fastapi, gemini, openai, custom
     val fastApiServerUrl: String = "http://127.0.0.1:8000",
     val geminiApiKey: String = "",
-    val geminiModel: String = "gemini-2.5-flash",
+    val geminiModel: String = "gemini-omni-1.2-flash",
     val openAiApiKey: String = "",
     val openAiModel: String = "gpt-4o-mini",
     val customBaseUrl: String = "",
@@ -199,6 +227,9 @@ data class ApiAndPersonaConfig(
     val autoAttendCalls: Boolean = false,
     val whatsAppAutoPilot: Boolean = false,
     val phishingGuardEnabled: Boolean = true,
+    val dnsFirewallEnabled: Boolean = false,
+    val thermalLowPowerAuto: Boolean = true,
+    val otaAutoCheck: Boolean = true,
     val secretSosPhrase: String = "red alert jarvis",
     val sosRecordingSeconds: Int = 30,
     val proactiveLowBatteryPct: Int = 18,

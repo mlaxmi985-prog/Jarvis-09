@@ -94,6 +94,38 @@ class CloudVoiceEngine(private val context: Context) {
         }
     }
 
+    suspend fun synthesizeElevenLabsFile(
+        apiKey: String,
+        voiceId: String,
+        text: String,
+        outFile: File
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(apiKey.isNotBlank() && voiceId.isNotBlank()) { "ElevenLabs API key or Voice ID missing" }
+            val bodyJson = JSONObject().apply {
+                put("text", text.trim())
+                put("model_id", "eleven_multilingual_v2")
+                put("voice_settings", JSONObject().put("stability", 0.45).put("similarity_boost", 0.80))
+            }.toString()
+            val req = Request.Builder()
+                .url("https://api.elevenlabs.io/v1/text-to-speech/${voiceId.trim()}")
+                .header("xi-api-key", apiKey.trim())
+                .header("Accept", "audio/mpeg")
+                .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw RuntimeException("ElevenLabs TTS HTTP ${resp.code}")
+                val stream = resp.body?.byteStream() ?: throw RuntimeException("Empty ElevenLabs audio stream")
+                outFile.parentFile?.mkdirs()
+                FileOutputStream(outFile).use { fos ->
+                    com.jarvis.mobile.storage.UnlimitedStorageManager.copyStreamChunked(stream, fos)
+                }
+                require(outFile.length() > 500) { "ElevenLabs output too short" }
+                outFile
+            }
+        }
+    }
+
     private fun speakElevenLabsStreaming(apiKey: String, voiceId: String, text: String): Result<String> {
         if (apiKey.isBlank() || voiceId.isBlank()) {
             return Result.failure(IllegalStateException("ElevenLabs API key or Cloned Voice ID missing"))

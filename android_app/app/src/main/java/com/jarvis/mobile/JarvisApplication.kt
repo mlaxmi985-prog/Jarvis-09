@@ -14,10 +14,13 @@ class JarvisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.jarvis.mobile.stability.CrashProofManager.installGlobalHandler(applicationContext)
         PDFBoxResourceLoader.init(applicationContext)
         createNotificationChannels()
         runtime = JarvisRuntime.getInstance(applicationContext)
-        runtime.prewarmVoiceEngines()
+        if (!com.jarvis.mobile.stability.CrashProofManager.isSafeModeActive(applicationContext)) {
+            runtime.prewarmVoiceEngines()
+        }
     }
 
     private fun createNotificationChannels() {

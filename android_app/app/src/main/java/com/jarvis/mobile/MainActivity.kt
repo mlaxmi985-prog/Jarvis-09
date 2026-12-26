@@ -118,6 +118,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gestureDrawPadView: GestureDrawPadView
     private lateinit var cardFirstLaunchPerms: MaterialCardView
     private lateinit var jarvisGlOrbView: JarvisOrbGLView
+    private lateinit var cardSafeModeBanner: View
+    private lateinit var btnExitSafeMode: Button
+    private lateinit var tvHudSafetyPill: TextView
+    private lateinit var tvHudThermalPill: TextView
     private lateinit var tvOrbStateLabel: TextView
     private lateinit var switchContinuousMode: MaterialSwitch
     private lateinit var progressAudioWave: ProgressBar
@@ -214,6 +218,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var pendingGalleryClipSceneNum: Int = 1
+
+    private val galleryClipPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val scene = pendingGalleryClipSceneNum.coerceAtLeast(1)
+        runtime.pendingGalleryClips[scene] = uri
+        val display = resolveUriDisplayName(uri) ?: uri.lastPathSegment ?: "clip.mp4"
+        runtime.emitUi("toast", JSONObject().put("message", "Scene #$scene clip attached: $display").toString())
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    private val vpnConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            startVpnFirewallService()
+        } else {
+            runtime.emitUi("toast", JSONObject().put("message", "DNS Firewall VPN permission cancelled").put("error", true).toString())
+            runtime.emitUi("state_refresh", "{}")
+        }
+    }
+
     private val exportBackupLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
@@ -274,6 +305,23 @@ class MainActivity : AppCompatActivity() {
 
         runtime = JarvisRuntime.getInstance(applicationContext)
         bindNativeHudViews()
+        val safeMode = com.jarvis.mobile.stability.CrashProofManager.isSafeModeActive(this)
+        cardSafeModeBanner.visibility = if (safeMode) View.VISIBLE else View.GONE
+        btnExitSafeMode.setOnClickListener {
+            com.jarvis.mobile.stability.CrashProofManager.exitSafeMode(this)
+            recreate()
+        }
+        tvHudSafetyPill.setOnClickListener {
+            showOsPanel(OsPanel.SUITE)
+            webView.evaluateJavascript("window.showTab && window.showTab('guard');", null)
+        }
+        if (!safeMode) {
+            telemetryHandler.postDelayed({
+                if (!isDestroyed && !isFinishing) {
+                    com.jarvis.mobile.stability.CrashProofManager.markHealthyRuntime(this)
+                }
+            }, 45_000L)
+        }
         setupWebViewSuite()
         loadInstalledAppsAsync()
         attachRuntimeListener()
@@ -362,6 +410,10 @@ class MainActivity : AppCompatActivity() {
         gestureDrawPadView = findViewById(R.id.gestureDrawPadView)
         cardFirstLaunchPerms = findViewById(R.id.cardFirstLaunchPerms)
         jarvisGlOrbView = findViewById(R.id.jarvisGlOrbView)
+        cardSafeModeBanner = findViewById(R.id.cardSafeModeBanner)
+        btnExitSafeMode = findViewById(R.id.btnExitSafeMode)
+        tvHudSafetyPill = findViewById(R.id.tvHudSafetyPill)
+        tvHudThermalPill = findViewById(R.id.tvHudThermalPill)
         tvOrbStateLabel = findViewById(R.id.tvOrbStateLabel)
         switchContinuousMode = findViewById(R.id.switchContinuousMode)
         progressAudioWave = findViewById(R.id.progressAudioWave)
@@ -680,6 +732,17 @@ class MainActivity : AppCompatActivity() {
                         showOsPanel(OsPanel.HUD)
                         tvHudReply.text = "[CameraVision]\nLabels: $labels\nOCR: ${ocr.take(400)}"
                     }
+                    "threat_alert" -> {
+                        val active = data.optBoolean("active", false)
+                        jarvisGlOrbView.setThreatAlert(active)
+                        if (active) {
+                            com.jarvis.mobile.ui.HudFeedbackEngine.playActionSuccess(this@MainActivity)
+                        }
+                    }
+                    "ota_result" -> {
+                        val msg = data.optString("summaryHi", "")
+                        if (msg.isNotBlank()) Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    }
                     "toast" -> {
                         val msg = data.optString("message", "")
                         if (msg.isNotBlank()) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -771,6 +834,37 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvDeskMood)?.apply {
             text = "JARVIS OMEGA // ${mode.label} · $currentMoodLabelHi"
             runCatching { setTextColor(Color.parseColor(currentMoodOrbHex)) }
+        }
+        val pGuard = com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(
+            h.batteryPct,
+            h.isCharging,
+            tempC,
+            cfg.thermalLowPowerAuto
+        )
+        jarvisGlOrbView.setLowPowerMode(pGuard.lowPowerMode)
+        if (::tvHudThermalPill.isInitialized) {
+            tvHudThermalPill.text = if (pGuard.lowPowerMode) {
+                "⚡ ECO ${String.format(Locale.US, "%.0f", tempC)}°C"
+            } else {
+                "⚡ 60FPS ${String.format(Locale.US, "%.0f", tempC)}°C"
+            }
+        }
+        if (::tvHudSafetyPill.isInitialized) {
+            runtime.scope.launch {
+                val safety = runtime.computeSafetyReportSnapshot()
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        tvHudSafetyPill.text = "🛡 SAFETY: ${safety.score}%"
+                        jarvisGlOrbView.setThreatAlert(safety.crimsonAlert)
+                        val pillColor = when {
+                            safety.crimsonAlert -> "#FF3D00"
+                            safety.score >= 85 -> "#00E676"
+                            else -> "#FFB300"
+                        }
+                        runCatching { tvHudSafetyPill.setTextColor(Color.parseColor(pillColor)) }
+                    }
+                }
+            }
         }
         updateDaemonButtonLabel()
     }
@@ -921,6 +1015,58 @@ class MainActivity : AppCompatActivity() {
     fun launchDocumentPicker() = docPickerLauncher.launch(arrayOf("application/pdf", "text/*", "image/*", "*/*"))
     fun launchCustomGgufPicker() = ggufPickerLauncher.launch(arrayOf("*/*"))
     fun launchVoiceSamplePicker() = voiceSamplePickerLauncher.launch(arrayOf("audio/*"))
+
+    fun launchGalleryClipPicker(sceneNum: Int) {
+        pendingGalleryClipSceneNum = sceneNum.coerceAtLeast(1)
+        runOnUiThread {
+            runCatching { galleryClipPickerLauncher.launch(arrayOf("video/*")) }
+                .onFailure {
+                    runtime.emitUi("toast", JSONObject().put("message", "Gallery picker error: ${it.message}").put("error", true).toString())
+                }
+        }
+    }
+
+    fun toggleVpnFirewall(enable: Boolean) {
+        val prev = runtime.db.getConfig()
+        runtime.db.saveConfig(prev.copy(dnsFirewallEnabled = enable))
+        if (!enable) {
+            val stopIntent = Intent(this, com.jarvis.mobile.ironshield.JarvisVpnFirewall::class.java).apply {
+                action = com.jarvis.mobile.ironshield.JarvisVpnFirewall.ACTION_STOP
+            }
+            runCatching { startService(stopIntent) }
+            runtime.emitUi("state_refresh", "{}")
+            return
+        }
+        runOnUiThread {
+            val prep = runCatching { android.net.VpnService.prepare(this) }.getOrNull()
+            if (prep != null) {
+                vpnConsentLauncher.launch(prep)
+            } else {
+                startVpnFirewallService()
+            }
+        }
+    }
+
+    private fun startVpnFirewallService() {
+        val startIntent = Intent(this, com.jarvis.mobile.ironshield.JarvisVpnFirewall::class.java).apply {
+            action = com.jarvis.mobile.ironshield.JarvisVpnFirewall.ACTION_START
+        }
+        runCatching { androidx.core.content.ContextCompat.startForegroundService(this, startIntent) }
+        runtime.emitUi("toast", JSONObject().put("message", "Iron-Shield DNS Firewall Active").toString())
+        runtime.emitUi("state_refresh", "{}")
+    }
+
+    fun openExternalUrl(url: String) {
+        val clean = url.trim()
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return
+        runOnUiThread {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clean)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }
+        }
+    }
 
     fun launchEncryptedBackupExport(passphrase: String) {
         if (passphrase.length < 6) {

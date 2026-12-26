@@ -233,4 +233,160 @@ class OmegaPrimeEnginesTest {
         )
         assertEquals('C', GestureDrawPadView.classifyStroke(cStroke))
     }
+
+    @Test
+    fun rustEngineFallbackAndNativeDnsParserNxdomain() {
+        val hex = com.jarvis.mobile.nativecore.JarvisRustEngine.sha256Bytes("abc".toByteArray(Charsets.UTF_8))
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex)
+
+        val enc = com.jarvis.mobile.nativecore.JarvisRustEngine.aesEncryptText("IronShield Vault Secret", "passphrase-omega")
+        assertNotEquals("IronShield Vault Secret", enc)
+        assertEquals("IronShield Vault Secret", com.jarvis.mobile.nativecore.JarvisRustEngine.aesDecryptText(enc, "passphrase-omega"))
+
+        assertTrue(com.jarvis.mobile.nativecore.JarvisRustEngine.passwordEntropyBits("abc") < 20.0)
+        assertTrue(com.jarvis.mobile.nativecore.JarvisRustEngine.passwordEntropyBits("J@rv1s!Om3gA#2026\$Lab") >= 80.0)
+
+        // Build IPv4 + UDP (dst=53) + DNS query packet for evil.test.com
+        val qname = byteArrayOf(
+            4, 'e'.code.toByte(), 'v'.code.toByte(), 'i'.code.toByte(), 'l'.code.toByte(),
+            4, 't'.code.toByte(), 'e'.code.toByte(), 's'.code.toByte(), 't'.code.toByte(),
+            3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(),
+            0
+        )
+        val totalLen = 20 + 8 + 12 + qname.size + 4
+        val pkt = ByteArray(totalLen)
+        pkt[0] = 0x45.toByte()
+        pkt[2] = ((totalLen ushr 8) and 0xFF).toByte()
+        pkt[3] = (totalLen and 0xFF).toByte()
+        pkt[9] = 17 // UDP
+        pkt[12] = 10; pkt[13] = 10; pkt[14] = 0; pkt[15] = 2
+        pkt[16] = 10; pkt[17] = 10; pkt[18] = 0; pkt[19] = 1
+        pkt[20] = 0xD4.toByte(); pkt[21] = 0x31
+        pkt[22] = 0x00; pkt[23] = 0x35 // Port 53
+        pkt[32] = 0x00; pkt[33] = 0x01 // QDCOUNT = 1
+        System.arraycopy(qname, 0, pkt, 40, qname.size)
+
+        assertEquals("evil.test.com", com.jarvis.mobile.nativecore.JarvisNativeEngine.extractDnsQueryDomain(pkt))
+        val nx = com.jarvis.mobile.nativecore.JarvisNativeEngine.buildDnsNxdomainResponse(pkt)
+        assertNotNull(nx)
+        assertEquals(pkt.size, nx!!.size)
+        assertEquals(1, nx[15].toInt() and 0xFF) // swapped dst IP -> src IP
+        assertEquals(2, nx[19].toInt() and 0xFF)
+        assertEquals(0x35, nx[21].toInt() and 0xFF) // swapped port 53 -> src port
+        assertEquals(0x83, nx[31].toInt() and 0xFF) // RCODE = 3 NXDOMAIN
+    }
+
+    @Test
+    fun ironShieldThreatIntelMalwareAndSafetyScore() {
+        assertEquals("phishing", com.jarvis.mobile.ironshield.ThreatIntelRepository.matchBlockedCategory("sub.free-kyc-update.xyz"))
+        assertNull(com.jarvis.mobile.ironshield.ThreatIntelRepository.matchBlockedCategory("safe-site.example", setOf("custom-bad.org")))
+        assertEquals("custom-blocked", com.jarvis.mobile.ironshield.ThreatIntelRepository.matchBlockedCategory("api.custom-bad.org", setOf("custom-bad.org")))
+
+        val eicar = com.jarvis.mobile.ironshield.MalwareApkScanner.evaluateHeuristicRisk(
+            isSideloaded = false,
+            requestedPerms = emptyList(),
+            hasLauncherIcon = true,
+            isDebuggable = false,
+            sha256Hex = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+        )
+        assertEquals(100, eicar.first)
+
+        val stalker = com.jarvis.mobile.ironshield.MalwareApkScanner.evaluateHeuristicRisk(
+            isSideloaded = true,
+            requestedPerms = listOf("android.permission.BIND_ACCESSIBILITY_SERVICE", "android.permission.READ_SMS"),
+            hasLauncherIcon = false,
+            isDebuggable = false,
+            sha256Hex = "1234"
+        )
+        assertTrue(stalker.first >= 70)
+        assertTrue(stalker.second.isNotEmpty())
+
+        val safeReport = com.jarvis.mobile.ironshield.DeviceSafetyScoreEngine.computeSafetyScore(
+            vpnFirewallActive = true,
+            phishingGuardEnabled = true,
+            biometricLockEnabled = true,
+            highRiskAppsCount = 0,
+            thirdPartyAccessibilityCount = 0,
+            unexpectedProxyDetected = false,
+            openPublicWifi = false
+        )
+        assertEquals(100, safeReport.score)
+        assertFalse(safeReport.crimsonAlert)
+        assertEquals("FORTRESS SECURE", safeReport.gradeLabel)
+
+        val riskyReport = com.jarvis.mobile.ironshield.DeviceSafetyScoreEngine.computeSafetyScore(
+            vpnFirewallActive = false,
+            phishingGuardEnabled = false,
+            biometricLockEnabled = false,
+            highRiskAppsCount = 2,
+            thirdPartyAccessibilityCount = 1,
+            unexpectedProxyDetected = true,
+            openPublicWifi = true
+        )
+        assertTrue(riskyReport.score < 50)
+        assertTrue(riskyReport.crimsonAlert)
+        assertTrue(riskyReport.findings.size >= 5)
+    }
+
+    @Test
+    fun storageChunkedIoStabilityCrashProofThermalOtaAndAudioSyncVideo() {
+        assertEquals(10.0, com.jarvis.mobile.storage.UnlimitedStorageManager.formatGb(10L * 1024L * 1024L * 1024L), 0.1)
+        val payload = ByteArray(150_000) { (it % 251).toByte() }
+        val baos = java.io.ByteArrayOutputStream()
+        val copied = com.jarvis.mobile.storage.UnlimitedStorageManager.copyStreamChunked(
+            java.io.ByteArrayInputStream(payload),
+            baos
+        )
+        assertEquals(payload.size.toLong(), copied)
+        assertTrue(payload.contentEquals(baos.toByteArray()))
+
+        assertTrue(com.jarvis.mobile.stability.CrashProofManager.shouldEnterSafeMode(1000L, 12_000L, 1))
+        assertTrue(com.jarvis.mobile.stability.CrashProofManager.shouldEnterSafeMode(1000L, 120_000L, 2))
+        assertFalse(com.jarvis.mobile.stability.CrashProofManager.shouldEnterSafeMode(1000L, 120_000L, 1))
+
+        assertTrue(com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(60, false, 42.5, true).lowPowerMode)
+        assertTrue(com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(15, false, 31.0, true).lowPowerMode)
+        assertFalse(com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(15, true, 31.0, true).lowPowerMode)
+        assertFalse(com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(10, false, 45.0, false).lowPowerMode)
+        assertFalse(com.jarvis.mobile.stability.ThermalBatteryGuard.evaluatePowerProfile(80, false, 30.0, true).lowPowerMode)
+
+        assertTrue(com.jarvis.mobile.stability.GitHubOtaUpdater.isRemoteVersionNewer("1.0.0", "v1.1.0"))
+        assertFalse(com.jarvis.mobile.stability.GitHubOtaUpdater.isRemoteVersionNewer("2.0.0", "v1.9.9"))
+        assertFalse(com.jarvis.mobile.stability.GitHubOtaUpdater.isRemoteVersionNewer("1.0", "1.0"))
+
+        val bible = com.jarvis.mobile.model.CharacterBibleEntry(1L, "Aarav", "orange jacket", "Pixar 3D", locked = true)
+        val injectedOnce = JarvisVideoStudioEngine.injectCharacterBible("Aarav sprints at neon tower", listOf(bible))
+        assertTrue(injectedOnce.startsWith("Character & Style Bible Locked:"))
+        assertTrue(injectedOnce.contains("orange jacket"))
+        assertEquals(injectedOnce, JarvisVideoStudioEngine.injectCharacterBible(injectedOnce, listOf(bible)))
+
+        // Synthesize 44-byte WAV header (1 ch, 22050 Hz, 16-bit) + 1.0 second PCM payload (44100 bytes)
+        val wavBytes = ByteArray(44 + 44100)
+        val bb = java.nio.ByteBuffer.wrap(wavBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bb.putShort(22, 1)
+        bb.putInt(24, 22050)
+        bb.putShort(34, 16)
+        assertEquals(1000L, JarvisVideoStudioEngine.computeWavDurationMs(wavBytes))
+
+        val scenes = JarvisVideoStudioEngine.buildDefaultScenes("Sheru Space")
+        val locks = JarvisVideoStudioEngine.buildTimelineLocks(scenes, listOf(2000L, 3500L, 1800L))
+        assertEquals(3, locks.size)
+        assertEquals(2180L, locks[0].durationMs)
+        assertEquals(locks[0].endMs, locks[1].startMs)
+        assertEquals(3850L, locks[1].durationMs) // +350ms pause cue
+        assertEquals(locks[1].endMs, locks[2].startMs)
+
+        val ducked = JarvisVideoStudioEngine.mixAudioDuckingPcm(
+            speechTracks = listOf(locks[0] to ShortArray(4000) { 9000 }),
+            totalDurationMs = 2000L,
+            sampleRate = 22050
+        )
+        assertEquals(44100, ducked.size)
+        assertTrue(ducked.any { it.toInt() != 0 })
+
+        val jwtVuln = LocalOwaspSandboxServer.routeRequest("/jwt", mapOf("alg" to "none")).third
+        assertTrue(jwtVuln.contains("VULNERABLE"))
+        val jwtSecure = LocalOwaspSandboxServer.routeRequest("/jwt", mapOf("alg" to "RS256")).third
+        assertTrue(jwtSecure.contains("JARVIS{JWT_ALG_NONE_BLOCKED}"))
+    }
 }

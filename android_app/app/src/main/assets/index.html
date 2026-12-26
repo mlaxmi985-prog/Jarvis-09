@@ -393,6 +393,20 @@
         <button class="btn small" onclick="bridgeCall('produceVideo3d', val('videoIdeaInp'))">🎬 Render 9:16 MP4</button>
       </div>
       <div id="videoProjectsList" style="margin-top:8px;"></div>
+      <label style="margin-top:10px;">Character &amp; Style Bible Lock (Injected Into Every 9:16 Prompt)</label>
+      <div class="grid2">
+        <input id="bibleNameInp" placeholder="Character (e.g. Aarav)" />
+        <input id="bibleStyleInp" placeholder="Style (Pixar 3D anime, 9:16)" />
+      </div>
+      <input id="bibleVisualInp" style="margin-top:6px;" placeholder="Locked visual traits (orange jacket, expressive amber eyes...)" />
+      <button class="btn small ok" style="width:100%; margin-top:6px;" onclick="saveCharacterBible()">🔒 Save &amp; Lock Character Bible</button>
+      <div id="characterBiblesList" style="margin-top:6px;"></div>
+      <label style="margin-top:8px;">Attach Scene Clips from Gallery (Unlimited Duration)</label>
+      <div class="row" style="margin-bottom:6px;">
+        <button class="btn small sec" onclick="bridgeCall('pickGalleryClipForScene', 1)">🎞️ Clip Scene 1</button>
+        <button class="btn small sec" onclick="bridgeCall('pickGalleryClipForScene', 2)">🎞️ Clip Scene 2</button>
+        <button class="btn small sec" onclick="bridgeCall('pickGalleryClipForScene', 3)">🎞️ Clip Scene 3</button>
+      </div>
       <label style="margin-top:8px;">Pre-Locked Series Prompts (Aarav & Sheru)</label>
       <select id="epSel" onchange="renderStudio()">
         <option value="ep5">Ep 5 (Part 1 Cliffhanger): Hidden Signal Tower</option>
@@ -520,10 +534,47 @@
         <button class="btn sec" onclick="bridgeCall('importEncryptedBackup', val('bakPassInp'))">🔓 Restore Vault</button>
       </div>
     </div>
+
+    <div class="card">
+      <h3>Unlimited Storage (80GB+), Thermal Guard &amp; OTA</h3>
+      <div id="storageStatsLine" class="sub">Free: -- GB / Total: -- GB | Studio: -- MB | Models: -- MB | Cache: -- MB</div>
+      <div class="grid2" style="margin-top:6px;">
+        <button class="btn small sec" onclick="toastResult(bridgeCall('clearTempRenderCache'))">🧹 Clear Temp Render Cache</button>
+        <button class="btn small ok" onclick="bridgeCall('checkOtaUpdate')">🚀 Check GitHub OTA Update</button>
+      </div>
+      <div id="otaResultLine" class="sub" style="margin-top:6px;">OTA Status: Tap above to inspect latest mlaxmi985-prog/Jarvis-09 APK build.</div>
+      <div id="otaDownloadWrap" style="margin-top:6px; display:none;">
+        <button class="btn small ok" style="width:100%;" onclick="openOtaLink()">⬇ Open 1-Tap APK Download</button>
+      </div>
+      <div class="switch-line"><span>Smart Battery &amp; Thermal Auto Low-Power (&lt;20% / ≥42°C)</span><input type="checkbox" id="thermalAutoChk" onchange="saveAllSettings()" /></div>
+      <div class="switch-line"><span>Auto-Check GitHub Releases OTA Updates</span><input type="checkbox" id="otaAutoChk" onchange="saveAllSettings()" /></div>
+      <div class="sub" style="margin-top:4px;">Storage Caps: NONE (Chunked 64KB Streaming I/O + Safe Mode Recovery Active)</div>
+    </div>
   </div>
 
   <!-- TAB 6: SECURITY GUARD, CYBER LAB (127.0.0.1), SOS, SURVIVAL & PERMISSIONS -->
   <div id="tab-guard" class="tab-panel">
+    <div class="card" style="border-color:rgba(249,115,22,0.5);">
+      <h3>Iron-Shield Anti-Hack &amp; Zero-Leak DNS Firewall</h3>
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+        <div>
+          <strong id="ironSafetyScore" style="font-size:1.1rem; color:#22C55E;">Safety: --%</strong>
+          <div id="ironDnsBadge" class="sub">DNS Firewall: OFF | Blocked: 0</div>
+        </div>
+        <button class="btn small sec" onclick="openLoopbackDashboard()">🌐 Open 127.0.0.1:8088 Console</button>
+      </div>
+      <div id="ironSafetyFindings" class="sub" style="margin-bottom:8px;">Loading security audit...</div>
+      <div class="switch-line"><span>Enable Zero-Leak Local DNS Firewall (C++ NDK VpnService)</span><input type="checkbox" id="dnsFirewallChk" onchange="toggleDnsFirewallSwitch()" /></div>
+      <button class="btn danger" style="width:100%; margin-top:8px;" onclick="bridgeCall('runDeepMalwareScan')">🛡 Run Deep APK &amp; Spyware Scan (Rust SHA-256)</button>
+      <div id="malwareScansList" style="margin-top:8px;"></div>
+      <label style="margin-top:8px;">Custom DNS Blocklist (Phishing / Spyware / Ad Domains)</label>
+      <div class="row">
+        <input id="blockDomainInp" placeholder="e.g. bad-tracker.xyz" />
+        <button class="btn small" onclick="addBlockedDomainUi()">Block Domain</button>
+      </div>
+      <div id="blockedDomainsList" style="margin-top:6px;"></div>
+    </div>
+
     <div class="card">
       <h3>Local Cybersecurity Practice Lab (127.0.0.1:8088 Only)</h3>
       <div class="row">
@@ -758,6 +809,9 @@
         autoAttendCalls: chk("autoAttendChk"),
         whatsAppAutoPilot: chk("waAutoPilotChk"),
         phishingGuardEnabled: chk("phishingChk"),
+        dnsFirewallEnabled: chk("dnsFirewallChk"),
+        thermalLowPowerAuto: chk("thermalAutoChk"),
+        otaAutoCheck: chk("otaAutoChk"),
         secretSosPhrase: val("sosPhraseInp") || "red alert jarvis",
         pcBridgeWsUrl: val("pcWsInp"),
         streamlitUrl: val("streamlitUrlInp"),
@@ -880,6 +934,37 @@
       if (u) bridgeCall("openStreamlitUrl", u);
     }
 
+    function openLoopbackDashboard() {
+      bridgeCall("startOwaspSandbox");
+      bridgeCall("openStreamlitUrl", "http://127.0.0.1:8088/dashboard");
+    }
+
+    function toggleDnsFirewallSwitch() {
+      const en = chk("dnsFirewallChk");
+      bridgeCall("toggleDnsFirewall", en);
+    }
+
+    function addBlockedDomainUi() {
+      const dom = val("blockDomainInp");
+      if (!dom) return toast("Enter domain to block", true);
+      bridgeCall("addBlockedDomain", dom);
+      document.getElementById("blockDomainInp").value = "";
+    }
+
+    function saveCharacterBible() {
+      const name = val("bibleNameInp");
+      const visual = val("bibleVisualInp");
+      const style = val("bibleStyleInp") || "Pixar 3D animated short, crisp rim lighting, 9:16";
+      if (!name || !visual) return toast("Enter character name and visual traits", true);
+      bridgeCall("upsertCharacterBible", name, visual, style, true);
+      document.getElementById("bibleNameInp").value = "";
+      document.getElementById("bibleVisualInp").value = "";
+    }
+
+    function openOtaLink() {
+      if (window._latestOtaUrl) bridgeCall("openOtaDownloadUrl", window._latestOtaUrl);
+    }
+
     function renderStudio() {
       const ep = EPISODES_DATA[val("epSel")] || EPISODES_DATA.ep5;
       window._activeStudioScenes = ep.scenes;
@@ -888,7 +973,10 @@
           <strong style="color:var(--orange-bright);">Scene ${s.num} (${s.time})</strong>
           <div style="margin:3px 0;">VO: ${esc(s.vo)}</div>
           <div class="sub">${esc(s.prompt)}</div>
-          <button class="btn small sec" style="margin-top:5px;" onclick="copyStudioPrompt(${idx})">Copy 9:16 Prompt</button>
+          <div class="row" style="margin-top:5px;">
+            <button class="btn small sec" onclick="copyStudioPrompt(${idx})">Copy 9:16 Prompt</button>
+            <button class="btn small" onclick="bridgeCall('pickGalleryClipForScene', ${s.num})">🎞️ Pick Scene ${s.num} Clip</button>
+          </div>
         </div>
       `).join("");
       document.getElementById("studioScenesContainer").innerHTML = html;
@@ -938,6 +1026,9 @@
       setChk("autoAttendChk", c.autoAttendCalls);
       setChk("waAutoPilotChk", c.whatsAppAutoPilot);
       setChk("phishingChk", c.phishingGuardEnabled);
+      setChk("dnsFirewallChk", !!(c.dnsFirewallEnabled || e.dnsFirewallRunning));
+      setChk("thermalAutoChk", c.thermalLowPowerAuto !== false);
+      setChk("otaAutoChk", c.otaAutoCheck !== false);
       setVal("sosPhraseInp", c.secretSosPhrase);
       setVal("pcWsInp", c.pcBridgeWsUrl);
       setVal("streamlitUrlInp", c.streamlitUrl);
@@ -969,6 +1060,22 @@
       const owaspEl = document.getElementById("owaspStatusBadge");
       owaspEl.textContent = e.owaspLabRunning ? "Lab: 127.0.0.1:8088 ON" : "Lab: STOPPED";
       owaspEl.className = "pill " + (e.owaspLabRunning ? "ok" : "");
+
+      const sto = st.storage || {};
+      document.getElementById("storageStatsLine").textContent =
+        `Free: ${sto.freeGb ?? "--"} GB / Total: ${sto.totalGb ?? "--"} GB | Studio: ${sto.studioMb ?? 0} MB | Models: ${sto.modelsMb ?? 0} MB | Cache: ${sto.tempCacheMb ?? 0} MB`;
+
+      const saf = st.safety || {};
+      const safScore = saf.score !== undefined ? saf.score : 100;
+      const safGrade = saf.gradeLabel || saf.grade || "PROTECTED";
+      const safColor = saf.crimsonAlert ? "#EF4444" : (safScore >= 85 ? "#22C55E" : "#FBBF24");
+      const safEl = document.getElementById("ironSafetyScore");
+      safEl.textContent = `Safety: ${safScore}% (${safGrade})`;
+      safEl.style.color = safColor;
+      document.getElementById("ironDnsBadge").textContent =
+        `DNS Firewall: ${e.dnsFirewallRunning ? "ON (C++ NDK)" : "OFF"} | Blocked: ${e.dnsBlockedCount || 0}`;
+      document.getElementById("ironSafetyFindings").textContent =
+        (saf.findings || []).join(" · ") || "All Iron-Shield defenses active.";
 
       document.getElementById("topOrbBtn").className = "core-orb-btn" + (e.isListening ? " listening" : "");
       document.getElementById("bioStatusText").textContent =
@@ -1041,6 +1148,24 @@
       document.getElementById("secLogsList").innerHTML = (st.securityLogs || []).map(s =>
         `<div class="list-item"><span class="pill ${s.severity === 'critical' ? 'danger' : ''}">${esc(s.type)}</span> ${esc(s.detail)}</div>`
       ).join("") || '<div class="sub">Security guard clean — no alerts logged.</div>';
+
+      document.getElementById("characterBiblesList").innerHTML = (st.characterBibles || []).map(b =>
+        `<div class="list-item row"><div><strong>${esc(b.name)}</strong> <span class="pill ${b.locked ? 'ok' : ''}">${b.locked ? 'LOCKED' : 'OPEN'}</span><div class="sub">${esc(b.visualPrompt)}</div></div><button class="btn small danger" onclick="bridgeCall('deleteCharacterBible',${b.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No character bibles saved.</div>';
+
+      document.getElementById("malwareScansList").innerHTML = (st.malwareScans || []).slice(0, 15).map(s => {
+        const high = Number(s.riskScore || 0) >= 55;
+        const safePkg = String(s.packageName || "").replace(/[^a-zA-Z0-9_.]/g, "");
+        const badge = `<span class="pill ${high ? 'danger' : 'ok'}">${s.riskScore || 0}/100</span>`;
+        const uninst = high
+          ? `<button class="btn small danger" onclick="bridgeCall('uninstallAppPackage','${safePkg}')">Uninstall</button>`
+          : `<span class="sub">${s.isSideloaded ? 'Sideloaded' : 'Store'}</span>`;
+        return `<div class="list-item row"><div><strong>${esc(s.appName)}</strong> ${badge}<div class="sub">${esc(s.riskReasons || s.packageName)}</div></div>${uninst}</div>`;
+      }).join("") || '<div class="sub">Tap Deep Scan above to inspect installed APKs with Rust SHA-256.</div>';
+
+      document.getElementById("blockedDomainsList").innerHTML = (st.blockedDomains || []).map(d =>
+        `<div class="list-item row"><div><strong>${esc(d.domain)}</strong> <span class="pill">${esc(d.category)}</span> <span class="sub">Hits: ${d.hitCount || 0}</span></div><button class="btn small danger" onclick="bridgeCall('deleteBlockedDomain',${d.id})">✕</button></div>`
+      ).join("") || '<div class="sub">Built-in threat domains active; add custom rules above.</div>';
     }
 
     window.onJarvisNativeEvent = function(event, payloadStr) {
@@ -1080,6 +1205,17 @@
         showTab(data.tab || "core");
       } else if (event === "sos_triggered") {
         toast("SECRET SOS EXECUTED: " + (data.detail || ""), true);
+        refreshState();
+      } else if (event === "ota_result") {
+        document.getElementById("otaResultLine").textContent =
+          `${data.latestTagOrBuild || ""}: ${data.summaryHi || "Checked"}`;
+        window._latestOtaUrl = data.downloadPageUrl || "";
+        document.getElementById("otaDownloadWrap").style.display = window._latestOtaUrl ? "block" : "none";
+        if (data.summaryHi) toast(data.summaryHi);
+      } else if (event === "threat_alert") {
+        if (data.active) {
+          toast("IRON-SHIELD ALERT: " + (data.domain || data.reason || ("Safety " + (data.score ?? ""))), true);
+        }
         refreshState();
       } else if (event === "state_refresh" || event === "listening_state" || event === "call_event") {
         refreshState();

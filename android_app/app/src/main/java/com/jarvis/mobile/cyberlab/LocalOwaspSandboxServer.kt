@@ -1,5 +1,7 @@
 package com.jarvis.mobile.cyberlab
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
@@ -10,12 +12,17 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Localhost-ONLY Educational OWASP Security Sandbox (`127.0.0.1:8088`).
- * Strictly bound to loopback 127.0.0.1 — never listens externally or runs exploit payloads.
- * Demonstrates SQL Injection + Parameterized Safe Fix, Reflected XSS + Escaping/CSP Fix,
- * IDOR Access Check, and verifies local CTF practice flags (`JARVIS{...}`).
+ * Localhost-ONLY Educational OWASP Security Sandbox & Sci-Fi Local Web Interface (`127.0.0.1:8088`).
+ * Strictly bound to loopback 127.0.0.1 — serves interactive HTML/CSS/JS views for:
+ * - Phone<->PC Sync Dashboard (`/dashboard`)
+ * - Iron-Shield Security Log (`/api/status`)
+ * - Interactive OWASP Sandbox Labs (`/sqli`, `/xss`, `/idor`, `/jwt`) with Parameterized Fixes
+ * - Local CTF Flag Evaluation (`JARVIS{...}`)
  */
-class LocalOwaspSandboxServer(private val port: Int = 8088) {
+class LocalOwaspSandboxServer(
+    private val port: Int = 8088,
+    private val statusProvider: () -> JSONObject = { JSONObject() }
+) {
 
     @Volatile
     var isRunning: Boolean = false
@@ -26,7 +33,7 @@ class LocalOwaspSandboxServer(private val port: Int = 8088) {
     private var pool: ExecutorService? = null
 
     fun start(): String {
-        if (isRunning) return "OWASP Local Lab पहले से http://127.0.0.1:$port पर चल रहा है।"
+        if (isRunning) return "OWASP Local Lab & Dashboard पहले से http://127.0.0.1:$port पर चल रहा है।"
         return runCatching {
             val loopback = InetAddress.getByName("127.0.0.1")
             val ss = ServerSocket(port, 16, loopback)
@@ -43,7 +50,7 @@ class LocalOwaspSandboxServer(private val port: Int = 8088) {
                 isDaemon = true
                 start()
             }
-            "OWASP Practice Lab शुरू: http://127.0.0.1:$port (Loopback Only)"
+            "Local Web Dashboard व OWASP Lab शुरू: http://127.0.0.1:$port/dashboard (127.0.0.1 Only)"
         }.getOrElse { err ->
             "Local Lab शुरू नहीं हो सका: ${err.message}"
         }
@@ -67,7 +74,18 @@ class LocalOwaspSandboxServer(private val port: Int = 8088) {
             val queryStr = pathAndQuery.substringAfter("?", "")
             val params = parseQueryParams(queryStr)
 
-            val (status, contentType, body) = routeRequest(path, params)
+            val (status, contentType, body) = when (path) {
+                "/api/status" -> Triple(
+                    "200 OK",
+                    "application/json",
+                    statusProvider().apply {
+                        put("server", "127.0.0.1:$port")
+                        put("loopbackOnly", true)
+                    }.toString()
+                )
+                "/dashboard" -> Triple("200 OK", "text/html", renderSciFiDashboardHtml(statusProvider()))
+                else -> routeRequest(path, params)
+            }
             val bytes = body.toByteArray(Charsets.UTF_8)
             val header = buildString {
                 append("HTTP/1.1 $status\r\n")
@@ -141,22 +159,87 @@ class LocalOwaspSandboxServer(private val port: Int = 8088) {
             }.toMap()
         }
 
+        fun renderSciFiDashboardHtml(snapshot: JSONObject): String {
+            val safety = snapshot.optInt("safetyScore", 88)
+            val dnsBlocked = snapshot.optLong("dnsBlockedCount", 0L)
+            val pcState = escapeHtml(snapshot.optString("pcBridgeStatus", "Standby (LAN Ready)"))
+            val logs = snapshot.optJSONArray("securityLogs") ?: JSONArray()
+            val logRows = buildString {
+                for (i in 0 until minOf(12, logs.length())) {
+                    val o = logs.optJSONObject(i) ?: continue
+                    append("<div class='log-row'><span class='tag'>${escapeHtml(o.optString("type"))}</span> ${escapeHtml(o.optString("detail"))}</div>")
+                }
+            }.ifBlank { "<div class='log-row'>No threat alerts logged cleanly.</div>" }
+
+            return """
+                <!DOCTYPE html>
+                <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <title>JARVIS // 127.0.0.1 Command Console</title>
+                <style>
+                  body{margin:0;padding:16px;background:#040812;color:#E2F1FF;font-family:system-ui,monospace;}
+                  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}
+                  .card{background:#091324;border:1px solid #163252;border-radius:12px;padding:14px;}
+                  h1,h2{margin:0 0 8px;color:#00E5FF;font-size:1rem;}
+                  .score{font-size:2rem;font-weight:800;color:${if (safety < 65) "#FF3D57" else "#22C55E"};}
+                  .btn{background:#FF6B00;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;}
+                  .btn.sec{background:#12253F;border:1px solid #1E4470;}
+                  input,select{background:#050B16;border:1px solid #1A3A5C;color:#fff;border-radius:6px;padding:6px 8px;width:100%;box-sizing:border-box;margin:4px 0;}
+                  .log-row{padding:6px 0;border-bottom:1px solid #12243B;font-size:.82rem;}
+                  .tag{color:#FFB300;font-weight:700;}
+                  pre{background:#030710;border:1px solid #142C47;border-radius:8px;padding:10px;white-space:pre-wrap;color:#86EFAC;}
+                </style></head>
+                <body>
+                  <h1>JARVIS OMEGA-PRIME // LOCALHOST CONSOLE (127.0.0.1 ONLY)</h1>
+                  <div class="grid">
+                    <div class="card">
+                      <h2>IRON-SHIELD &amp; PC SYNC</h2>
+                      <div class="score">$safety% SAFETY</div>
+                      <p>Blocked DNS Queries: <strong>$dnsBlocked</strong><br>PC Sync Bridge: <strong>$pcState</strong></p>
+                      <button class="btn sec" onclick="refreshJson()">Refresh Live /api/status</button>
+                      <pre id="liveJson"></pre>
+                    </div>
+                    <div class="card">
+                      <h2>OWASP PRACTICE LAB</h2>
+                      <select id="labPath">
+                        <option value="/sqli">SQL Injection (Parameterized Toggle)</option>
+                        <option value="/xss">Reflected XSS (HTML Escape / CSP)</option>
+                        <option value="/idor">IDOR Authorization Check</option>
+                        <option value="/jwt">JWT Algorithm-None Audit</option>
+                      </select>
+                      <input id="labIn" value="' OR '1'='1" placeholder="Test payload input..." />
+                      <label><input type="checkbox" id="secChk" checked style="width:auto;" /> Enable Secure Defense Fix</label><br/>
+                      <button class="btn" onclick="runLab()">Run Sandbox Probe</button>
+                      <pre id="labOut">Select a lab and press Run Sandbox Probe.</pre>
+                    </div>
+                  </div>
+                  <div class="card" style="margin-top:12px;">
+                    <h2>RECENT IRON-SHIELD SECURITY LOGS</h2>
+                    $logRows
+                  </div>
+                  <script>
+                    async function refreshJson(){
+                      const r = await fetch('/api/status');
+                      document.getElementById('liveJson').textContent = JSON.stringify(await r.json(), null, 2);
+                    }
+                    async function runLab(){
+                      const p = document.getElementById('labPath').value;
+                      const v = encodeURIComponent(document.getElementById('labIn').value);
+                      const sec = document.getElementById('secChk').checked ? '1' : '0';
+                      let url = p + '?q=' + v + '&secure=' + sec;
+                      if (p === '/xss') url = '/xss?msg=' + v + '&escape=' + sec;
+                      if (p === '/idor') url = '/idor?uid=101&role=' + (sec==='1'?'owner':'guest');
+                      if (p === '/jwt') url = '/jwt?alg=' + (sec==='1'?'RS256':'none');
+                      const r = await fetch(url);
+                      document.getElementById('labOut').textContent = await r.text();
+                    }
+                  </script>
+                </body></html>
+            """.trimIndent()
+        }
+
         fun routeRequest(path: String, params: Map<String, String>): Triple<String, String, String> {
             return when (path) {
-                "/" -> Triple(
-                    "200 OK",
-                    "text/html",
-                    """
-                    <!DOCTYPE html><html><body style="background:#060A12;color:#E6F4FF;font-family:sans-serif;padding:16px;">
-                    <h2 style="color:#00E5FF;">JARVIS Local OWASP Practice Lab (127.0.0.1 Only)</h2>
-                    <ul>
-                      <li><a style="color:#FF9E44" href="/sqli?q=admin&secure=1">SQLi Lab + Parameterized Fix</a></li>
-                      <li><a style="color:#FF9E44" href="/xss?msg=Hello&escape=1">XSS Lab + HTML Escape Fix</a></li>
-                      <li><a style="color:#FF9E44" href="/idor?uid=101&role=owner">IDOR Authorization Demo</a></li>
-                    </ul>
-                    </body></html>
-                    """.trimIndent()
-                )
+                "/" -> Triple("200 OK", "text/html", renderSciFiDashboardHtml(JSONObject()))
                 "/sqli" -> {
                     val q = params["q"].orEmpty()
                     val sec = params["secure"] != "0"
@@ -179,6 +262,15 @@ class LocalOwaspSandboxServer(private val port: Int = 8088) {
                         "AUTHORIZED: Profile #$uid returned. Flag: JARVIS{IDOR_AUTHZ_ENFORCED}"
                     } else {
                         "403 BLOCKED: Session role='$role' lacks ownership check for resource #$uid."
+                    }
+                    Triple("200 OK", "text/plain", res)
+                }
+                "/jwt" -> {
+                    val alg = (params["alg"] ?: "RS256").trim()
+                    val res = if (alg.equals("none", ignoreCase = true)) {
+                        "VULNERABLE JWT CONFIG: alg=none bypasses signature verification!"
+                    } else {
+                        "SECURE JWT CONFIG: Strict '$alg' signature validation enforced! Flag: JARVIS{JWT_ALG_NONE_BLOCKED}"
                     }
                     Triple("200 OK", "text/plain", res)
                 }

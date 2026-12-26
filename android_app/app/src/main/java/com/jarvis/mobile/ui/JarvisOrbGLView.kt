@@ -43,4 +43,16 @@ class JarvisOrbGLView @JvmOverloads constructor(
     fun setDayWeatherFactor(factor: Float) {
         orbRenderer.dayWeatherFactor = factor.coerceIn(0f, 1f)
     }
+
+    fun setThreatAlert(enabled: Boolean) {
+        orbRenderer.threatAlert = enabled
+    }
+
+    fun setLowPowerMode(enabled: Boolean) {
+        if (orbRenderer.lowPowerMode != enabled) {
+            orbRenderer.lowPowerMode = enabled
+            renderMode = if (enabled) RENDERMODE_WHEN_DIRTY else RENDERMODE_CONTINUOUSLY
+        }
+        if (enabled) requestRender()
+    }
 }

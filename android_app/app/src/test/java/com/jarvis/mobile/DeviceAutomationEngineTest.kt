@@ -202,6 +202,14 @@ class DeviceAutomationEngineTest {
             ParsedDeviceAction.Create3dVideo("Sheru in Space"),
             DeviceAutomationEngine.parseCommand("3D animation video banao Sheru in Space")
         )
+        assertEquals(
+            ParsedDeviceAction.Create3dVideo("Sheru Space"),
+            DeviceAutomationEngine.parseCommand("3D anime video banao Sheru Space")
+        )
+        assertEquals(
+            ParsedDeviceAction.Create3dVideo("Cyber Jungle"),
+            DeviceAutomationEngine.parseCommand("3d anime banao Cyber Jungle")
+        )
     }
 }
 

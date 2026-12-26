@@ -18,6 +18,11 @@ import com.jarvis.mobile.automation.ParsedDeviceAction
 import com.jarvis.mobile.automation.SosManager
 import com.jarvis.mobile.bridge.PcSyncBridge
 import com.jarvis.mobile.cyberlab.LocalOwaspSandboxServer
+import com.jarvis.mobile.ironshield.DeviceSafetyScoreEngine
+import com.jarvis.mobile.ironshield.JarvisVpnFirewall
+import com.jarvis.mobile.ironshield.SafetyScoreReport
+import com.jarvis.mobile.ironshield.SpywareNetworkAuditor
+import com.jarvis.mobile.stability.ThermalBatteryGuard
 import com.jarvis.mobile.data.BackupManager
 import com.jarvis.mobile.data.JarvisDatabase
 import com.jarvis.mobile.docs.DocumentBrain
@@ -38,12 +43,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Modular Omega-Prime Runtime Coordinator using lazy initialization so heavy subsystems
- * (VideoStudio, Council Agents, CyberLab Server, Sensor Radar) only allocate when invoked.
+ * (VideoStudio, Council Agents, CyberLab Server, Sensor Radar, Iron-Shield) only allocate when invoked.
  */
 class JarvisRuntime private constructor(private val appContext: Context) {
 
@@ -64,8 +71,43 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     val radarEngine: DeviceRadarEngine by lazy { DeviceRadarEngine(appContext) }
     val survivalEngine: SurvivalSecurityEngine by lazy { SurvivalSecurityEngine(appContext, db, deviceController) }
     val councilEngine: MultiAgentCouncilEngine by lazy { MultiAgentCouncilEngine(db, brainRouter, cloudAi, localLlm) }
-    val owaspLab: LocalOwaspSandboxServer by lazy { LocalOwaspSandboxServer(8088) }
-    val videoStudio: JarvisVideoStudioEngine by lazy { JarvisVideoStudioEngine(appContext, offlineVoice, cloudAi) }
+    val owaspLab: LocalOwaspSandboxServer by lazy {
+        LocalOwaspSandboxServer(8088) {
+            val safety = computeSafetyReportSnapshot()
+            val logsArr = JSONArray()
+            db.listSecurityEvents(15).forEach { ev ->
+                logsArr.put(JSONObject().put("type", ev.eventType).put("detail", ev.detail).put("severity", ev.severity))
+            }
+            JSONObject().apply {
+                put("safetyScore", safety.score)
+                put("safetyGrade", safety.gradeLabel)
+                put("dnsFirewallRunning", JarvisVpnFirewall.isRunning)
+                put("dnsBlockedCount", JarvisVpnFirewall.blockedCount)
+                put("pcBridgeStatus", if (pcBridge.isConnected) "Connected" else "Standby")
+                put("securityLogs", logsArr)
+            }
+        }
+    }
+    val videoStudio: JarvisVideoStudioEngine by lazy {
+        JarvisVideoStudioEngine(appContext, db, offlineVoice, cloudVoice, cloudAi)
+    }
+
+    val pendingGalleryClips = ConcurrentHashMap<Int, android.net.Uri>()
+
+    fun computeSafetyReportSnapshot(): SafetyScoreReport {
+        val cfg = db.getConfig()
+        val netAudit = runCatching { SpywareNetworkAuditor.auditDevice(appContext) }.getOrNull()
+        val highRisk = db.listMalwareScanResults(100).count { it.riskScore >= 55 }
+        return DeviceSafetyScoreEngine.computeSafetyScore(
+            vpnFirewallActive = JarvisVpnFirewall.isRunning,
+            phishingGuardEnabled = cfg.phishingGuardEnabled,
+            biometricLockEnabled = cfg.biometricLockEnabled,
+            highRiskAppsCount = highRisk,
+            thirdPartyAccessibilityCount = netAudit?.thirdPartyAccessibilityServices?.size ?: 0,
+            unexpectedProxyDetected = !netAudit?.unexpectedProxyHost.isNullOrBlank(),
+            openPublicWifi = netAudit?.openOrUnsecuredWifiSuspected == true
+        )
+    }
 
     @Volatile
     var latestVisionOcr: String = ""
@@ -363,15 +405,27 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             }
 
             result.launchedVideoIdea?.let { idea ->
-                emitUi("brain_progress", JSONObject().put("status", "3D वीडियो बन रहा है...").toString())
-                val vidRes = videoStudio.produceFull9x16Video(idea, cfg.fastApiServerUrl, cfg.voiceAccent) { prog ->
+                emitUi("brain_progress", JSONObject().put("status", "3D Anime वीडियो बन रहा है...").toString())
+                val radar = radarEngine.getHardwareRadarJson()
+                val healthNow = deviceController.getDeviceHealth()
+                val pGuard = ThermalBatteryGuard.evaluatePowerProfile(
+                    healthNow.batteryPct, healthNow.isCharging, radar.optDouble("batteryTempC", 30.0), cfg.thermalLowPowerAuto
+                )
+                val vidRes = videoStudio.produceFull9x16Video(
+                    idea = idea,
+                    fastApiUrl = cfg.fastApiServerUrl,
+                    accent = cfg.voiceAccent,
+                    lowPower = pGuard.lowPowerMode,
+                    galleryClipOverrides = pendingGalleryClips.toMap()
+                ) { prog ->
                     emitUi("brain_progress", JSONObject().put("status", prog).toString())
                 }
                 finalReply = vidRes.fold(
                     onSuccess = { v ->
+                        pendingGalleryClips.clear()
                         db.addVideoProject(v.title, idea, JarvisVideoStudioEngine.serializeScenesJson(v.scenes), v.mp4File.absolutePath)
-                        emitUi("video_rendered", JSONObject().put("path", v.mp4File.absolutePath).put("uri", v.savedGalleryUri).toString())
-                        "जी बॉस, '${v.title}' का 3D 9:16 वीडियो व हिंदी वॉइसओवर तैयार हो गया है (${v.scenes.size} सीन) और Movies/JARVIS_Studio में सेव है।"
+                        emitUi("video_rendered", JSONObject().put("title", v.title).put("mp4Path", v.mp4File.absolutePath).put("savedGalleryUri", v.savedGalleryUri).toString())
+                        "जी बॉस, '${v.title}' का 3D Anime 9:16 वीडियो व हिंदी वॉइसओवर तैयार हो गया है (${v.scenes.size} सीन) और Movies/JARVIS_Studio में सेव है।"
                     },
                     onFailure = { err ->
                         val fallbackScenes = JarvisVideoStudioEngine.buildDefaultScenes(idea)

@@ -9,10 +9,13 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.jarvis.mobile.model.ApiAndPersonaConfig
 import com.jarvis.mobile.model.CallLogEntry
+import com.jarvis.mobile.model.CharacterBibleEntry
 import com.jarvis.mobile.model.ChatEntry
 import com.jarvis.mobile.model.CustomSkillEntry
 import com.jarvis.mobile.model.CyberProgressEntry
+import com.jarvis.mobile.model.DnsBlockEntry
 import com.jarvis.mobile.model.DocumentRecord
+import com.jarvis.mobile.model.MalwareScanResult
 import com.jarvis.mobile.model.MemoryFact
 import com.jarvis.mobile.model.MoodLogEntry
 import com.jarvis.mobile.model.SecurityEvent
@@ -205,6 +208,43 @@ class JarvisDatabase(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS blocked_domains (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                domain TEXT NOT NULL UNIQUE,
+                category TEXT NOT NULL,
+                hit_count INTEGER NOT NULL DEFAULT 0,
+                updated_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS scan_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_name TEXT NOT NULL UNIQUE,
+                app_name TEXT NOT NULL,
+                sha256 TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                reasons_json TEXT NOT NULL,
+                is_sideloaded INTEGER NOT NULL,
+                scanned_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS character_bibles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                visual_prompt TEXT NOT NULL,
+                style_prompt TEXT NOT NULL,
+                locked INTEGER NOT NULL DEFAULT 1,
+                updated_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
         seedDefaults(db)
     }
 
@@ -231,6 +271,24 @@ class JarvisDatabase(context: Context) :
             put("created_at_ms", now)
         }
         db.insertWithOnConflict("voice_macros", null, nightCv, SQLiteDatabase.CONFLICT_IGNORE)
+
+        val aaravCv = ContentValues().apply {
+            put("name", "Aarav")
+            put("visual_prompt", "9-year-old South Asian boy, messy dark-brown hair, warm amber eyes, burnt-orange zip hoodie, charcoal tee, indigo joggers, white-and-orange sneakers")
+            put("style_prompt", "Pixar-grade 3D anime cinema lighting, volumetric rim light, 9:16 vertical lens")
+            put("locked", 1)
+            put("updated_at_ms", now)
+        }
+        db.insertWithOnConflict("character_bibles", null, aaravCv, SQLiteDatabase.CONFLICT_IGNORE)
+
+        val sheruCv = ContentValues().apply {
+            put("name", "Sheru")
+            put("visual_prompt", "Compact golden-amber Indian pariah puppy, floppy black-tipped ears with crescent notch on left ear, black collar with glowing signal-orange hex tag")
+            put("style_prompt", "Expressive 3D stylized fur shading, vivid depth of field, 9:16 vertical")
+            put("locked", 1)
+            put("updated_at_ms", now)
+        }
+        db.insertWithOnConflict("character_bibles", null, sheruCv, SQLiteDatabase.CONFLICT_IGNORE)
     }
 
     // --- API Keys & Persona Settings (Encrypted) ---
@@ -249,7 +307,7 @@ class JarvisDatabase(context: Context) :
                 onlineProvider = o.optString("onlineProvider", "gemini"),
                 fastApiServerUrl = o.optString("fastApiServerUrl", "http://127.0.0.1:8000"),
                 geminiApiKey = o.optString("geminiApiKey", ""),
-                geminiModel = o.optString("geminiModel", "gemini-2.5-flash"),
+                geminiModel = o.optString("geminiModel", "gemini-omni-1.2-flash"),
                 openAiApiKey = o.optString("openAiApiKey", ""),
                 openAiModel = o.optString("openAiModel", "gpt-4o-mini"),
                 customBaseUrl = o.optString("customBaseUrl", ""),
@@ -271,6 +329,9 @@ class JarvisDatabase(context: Context) :
                 autoAttendCalls = o.optBoolean("autoAttendCalls", false),
                 whatsAppAutoPilot = o.optBoolean("whatsAppAutoPilot", false),
                 phishingGuardEnabled = o.optBoolean("phishingGuardEnabled", true),
+                dnsFirewallEnabled = o.optBoolean("dnsFirewallEnabled", false),
+                thermalLowPowerAuto = o.optBoolean("thermalLowPowerAuto", true),
+                otaAutoCheck = o.optBoolean("otaAutoCheck", true),
                 secretSosPhrase = o.optString("secretSosPhrase", "red alert jarvis"),
                 sosRecordingSeconds = o.optInt("sosRecordingSeconds", 30),
                 proactiveLowBatteryPct = o.optInt("proactiveLowBatteryPct", 18),
@@ -316,6 +377,9 @@ class JarvisDatabase(context: Context) :
             put("autoAttendCalls", cfg.autoAttendCalls)
             put("whatsAppAutoPilot", cfg.whatsAppAutoPilot)
             put("phishingGuardEnabled", cfg.phishingGuardEnabled)
+            put("dnsFirewallEnabled", cfg.dnsFirewallEnabled)
+            put("thermalLowPowerAuto", cfg.thermalLowPowerAuto)
+            put("otaAutoCheck", cfg.otaAutoCheck)
             put("secretSosPhrase", cfg.secretSosPhrase)
             put("sosRecordingSeconds", cfg.sosRecordingSeconds)
             put("proactiveLowBatteryPct", cfg.proactiveLowBatteryPct)
@@ -925,7 +989,7 @@ class JarvisDatabase(context: Context) :
         return writableDatabase.insert("video_projects", null, cv)
     }
 
-    fun listVideoProjects(limit: Int = 20): List<VideoStudioProject> {
+    fun listVideoProjects(limit: Int = 500): List<VideoStudioProject> {
         val out = mutableListOf<VideoStudioProject>()
         readableDatabase.rawQuery(
             "SELECT id, title, topic, script_json, mp4_path, timestamp_ms FROM video_projects ORDER BY timestamp_ms DESC LIMIT ?",
@@ -938,9 +1002,123 @@ class JarvisDatabase(context: Context) :
         return out
     }
 
+    // --- Iron-Shield: Blocked Domains & Malware Scans ---
+
+    fun upsertBlockedDomain(domain: String, category: String = "custom-blocked"): Long {
+        val cv = ContentValues().apply {
+            put("domain", domain.trim().trimEnd('.').lowercase())
+            put("category", category)
+            put("updated_at_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict("blocked_domains", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun recordBlockedDomainHit(domain: String, category: String) {
+        val norm = domain.trim().trimEnd('.').lowercase()
+        val now = System.currentTimeMillis()
+        writableDatabase.execSQL(
+            """
+            INSERT INTO blocked_domains (domain, category, hit_count, updated_at_ms)
+            VALUES (?, ?, 1, ?)
+            ON CONFLICT(domain) DO UPDATE SET hit_count = hit_count + 1, updated_at_ms = excluded.updated_at_ms
+            """.trimIndent(),
+            arrayOf(norm, category, now)
+        )
+    }
+
+    fun listBlockedDomainSet(): Set<String> {
+        val out = HashSet<String>()
+        readableDatabase.rawQuery("SELECT domain FROM blocked_domains", null).use {
+            while (it.moveToNext()) out.add(it.getString(0))
+        }
+        return out
+    }
+
+    fun listBlockedDomains(limit: Int = 100): List<DnsBlockEntry> {
+        val out = mutableListOf<DnsBlockEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, domain, category, hit_count, updated_at_ms FROM blocked_domains ORDER BY hit_count DESC, updated_at_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(DnsBlockEntry(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4)))
+            }
+        }
+        return out
+    }
+
+    fun deleteBlockedDomain(id: Long): Int =
+        writableDatabase.delete("blocked_domains", "id=?", arrayOf(id.toString()))
+
+    fun upsertMalwareScanResult(res: MalwareScanResult): Long {
+        val cv = ContentValues().apply {
+            put("package_name", res.packageName)
+            put("app_name", res.appName)
+            put("sha256", res.sha256)
+            put("risk_score", res.riskScore)
+            put("reasons_json", res.riskReasons)
+            put("is_sideloaded", if (res.isSideloaded) 1 else 0)
+            put("scanned_at_ms", res.scannedAtMs)
+        }
+        return writableDatabase.insertWithOnConflict("scan_results", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listMalwareScanResults(limit: Int = 100): List<MalwareScanResult> {
+        val out = mutableListOf<MalwareScanResult>()
+        readableDatabase.rawQuery(
+            "SELECT id, package_name, app_name, sha256, risk_score, reasons_json, is_sideloaded, scanned_at_ms FROM scan_results ORDER BY risk_score DESC, scanned_at_ms DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use {
+            while (it.moveToNext()) {
+                out.add(
+                    MalwareScanResult(
+                        id = it.getLong(0),
+                        packageName = it.getString(1),
+                        appName = it.getString(2),
+                        sha256 = it.getString(3),
+                        riskScore = it.getInt(4),
+                        riskReasons = it.getString(5),
+                        isSideloaded = it.getInt(6) == 1,
+                        scannedAtMs = it.getLong(7)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    // --- 3D Anime Studio Character & Style Bible ---
+
+    fun upsertCharacterBible(name: String, visualPrompt: String, stylePrompt: String, locked: Boolean = true): Long {
+        val cv = ContentValues().apply {
+            put("name", name.trim())
+            put("visual_prompt", visualPrompt.trim())
+            put("style_prompt", stylePrompt.trim())
+            put("locked", if (locked) 1 else 0)
+            put("updated_at_ms", System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict("character_bibles", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listCharacterBibles(): List<CharacterBibleEntry> {
+        val out = mutableListOf<CharacterBibleEntry>()
+        readableDatabase.rawQuery(
+            "SELECT id, name, visual_prompt, style_prompt, locked, updated_at_ms FROM character_bibles ORDER BY id ASC",
+            null
+        ).use {
+            while (it.moveToNext()) {
+                out.add(CharacterBibleEntry(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getInt(4) == 1, it.getLong(5)))
+            }
+        }
+        return out
+    }
+
+    fun deleteCharacterBible(id: Long): Int =
+        writableDatabase.delete("character_bibles", "id=?", arrayOf(id.toString()))
+
     companion object {
         private const val DB_NAME = "jarvis_vault.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         private const val KEY_CONFIG_JSON = "api_persona_config_v2"
         private const val KEY_VOICE_EMBEDDING = "owner_voice_embedding_v1"
         private const val KEY_VOICE_SAMPLE_PATH = "owner_voice_sample_path"

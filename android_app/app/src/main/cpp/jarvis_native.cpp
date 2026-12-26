@@ -209,4 +209,122 @@ Java_com_jarvis_mobile_nativecore_JarvisNativeEngine_nativeVerifyGgufModelHeader
     return env->NewStringUTF(oss.str().c_str());
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_jarvis_mobile_nativecore_JarvisNativeEngine_nativeExtractDnsQueryDomain(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jbyteArray packet,
+        jint length) {
+    if (!packet || length < 28) return env->NewStringUTF("");
+    jsize cap = env->GetArrayLength(packet);
+    int len = (length < cap) ? length : cap;
+    if (len < 28) return env->NewStringUTF("");
+
+    jbyte* raw = env->GetByteArrayElements(packet, nullptr);
+    if (!raw) return env->NewStringUTF("");
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(raw);
+
+    std::string domain;
+    if (((p[0] >> 4) & 0x0F) == 4 && p[9] == 17) {
+        int ihl = (p[0] & 0x0F) * 4;
+        if (ihl >= 20 && len >= ihl + 20) {
+            int dstPort = (static_cast<int>(p[ihl + 2]) << 8) | static_cast<int>(p[ihl + 3]);
+            if (dstPort == 53) {
+                int dnsStart = ihl + 8;
+                int qdCount = (static_cast<int>(p[dnsStart + 4]) << 8) | static_cast<int>(p[dnsStart + 5]);
+                if (qdCount >= 1) {
+                    int pos = dnsStart + 12;
+                    while (pos < len) {
+                        uint8_t labelLen = p[pos++];
+                        if (labelLen == 0) break;
+                        if ((labelLen & 0xC0) != 0) break;
+                        if (pos + labelLen > len) {
+                            domain.clear();
+                            break;
+                        }
+                        if (!domain.empty()) domain.push_back('.');
+                        for (int k = 0; k < labelLen; ++k) {
+                            char c = static_cast<char>(p[pos++]);
+                            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
+                            domain.push_back(c);
+                        }
+                        if (domain.size() > 253) break;
+                    }
+                }
+            }
+        }
+    }
+
+    env->ReleaseByteArrayElements(packet, raw, JNI_ABORT);
+    return env->NewStringUTF(domain.c_str());
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_jarvis_mobile_nativecore_JarvisNativeEngine_nativeBuildDnsNxdomainResponse(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jbyteArray packet,
+        jint length) {
+    if (!packet || length < 28) return nullptr;
+    jsize cap = env->GetArrayLength(packet);
+    int len = (length < cap) ? length : cap;
+    if (len < 28) return nullptr;
+
+    jbyteArray resp = env->NewByteArray(len);
+    if (!resp) return nullptr;
+
+    jbyte* src = env->GetByteArrayElements(packet, nullptr);
+    jbyte* dst = env->GetByteArrayElements(resp, nullptr);
+    if (!src || !dst) {
+        if (src) env->ReleaseByteArrayElements(packet, src, JNI_ABORT);
+        if (dst) env->ReleaseByteArrayElements(resp, dst, JNI_ABORT);
+        return nullptr;
+    }
+
+    for (int i = 0; i < len; ++i) dst[i] = src[i];
+    env->ReleaseByteArrayElements(packet, src, JNI_ABORT);
+
+    uint8_t* p = reinterpret_cast<uint8_t*>(dst);
+    int ihl = (p[0] & 0x0F) * 4;
+    if (((p[0] >> 4) & 0x0F) == 4 && p[9] == 17 && ihl >= 20 && len >= ihl + 20) {
+        // Swap IPv4 source and destination addresses
+        for (int i = 0; i < 4; ++i) {
+            uint8_t tmp = p[12 + i];
+            p[12 + i] = p[16 + i];
+            p[16 + i] = tmp;
+        }
+        // Recompute IPv4 header checksum
+        p[10] = 0;
+        p[11] = 0;
+        uint32_t sum = 0;
+        for (int i = 0; i < ihl; i += 2) {
+            sum += (static_cast<uint32_t>(p[i]) << 8) | static_cast<uint32_t>(p[i + 1]);
+        }
+        while (sum >> 16) sum = (sum & 0xFFFFu) + (sum >> 16);
+        uint16_t csum = static_cast<uint16_t>(~sum & 0xFFFFu);
+        p[10] = static_cast<uint8_t>((csum >> 8) & 0xFF);
+        p[11] = static_cast<uint8_t>(csum & 0xFF);
+
+        // Swap UDP ports and zero UDP checksum (optional in IPv4)
+        uint8_t s0 = p[ihl], s1 = p[ihl + 1];
+        p[ihl] = p[ihl + 2];
+        p[ihl + 1] = p[ihl + 3];
+        p[ihl + 2] = s0;
+        p[ihl + 3] = s1;
+        p[ihl + 6] = 0;
+        p[ihl + 7] = 0;
+
+        // DNS Header: QR=1, RA=1, RCODE=3 (NXDOMAIN), AN/NS/AR counts=0
+        int dnsStart = ihl + 8;
+        p[dnsStart + 2] = static_cast<uint8_t>((p[dnsStart + 2] & 0x01) | 0x81);
+        p[dnsStart + 3] = 0x83;
+        p[dnsStart + 6] = 0; p[dnsStart + 7] = 0;
+        p[dnsStart + 8] = 0; p[dnsStart + 9] = 0;
+        p[dnsStart + 10] = 0; p[dnsStart + 11] = 0;
+    }
+
+    env->ReleaseByteArrayElements(resp, dst, 0);
+    return resp;
+}
+
 }  // extern "C"

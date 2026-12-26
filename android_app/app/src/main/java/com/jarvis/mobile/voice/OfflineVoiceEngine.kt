@@ -622,6 +622,8 @@ class OfflineVoiceEngine(private val context: Context) {
         sampleRecordJob = scope.launch {
             isRecordingSample = true
             var audioRecord: AudioRecord? = null
+            var noiseSuppressor: android.media.audiofx.NoiseSuppressor? = null
+            var echoCanceler: android.media.audiofx.AcousticEchoCanceler? = null
             val pcmOut = ByteArrayOutputStream()
             try {
                 val minBuf = AudioRecord.getMinBufferSize(
@@ -631,12 +633,35 @@ class OfflineVoiceEngine(private val context: Context) {
                 ).coerceAtLeast(4096)
 
                 audioRecord = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                     16000,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
                     minBuf * 2
                 )
+                if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+                    runCatching { audioRecord.release() }
+                    audioRecord = AudioRecord(
+                        MediaRecorder.AudioSource.MIC,
+                        16000,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        minBuf * 2
+                    )
+                }
+                val sessionId = audioRecord.audioSessionId
+                if (android.media.audiofx.NoiseSuppressor.isAvailable()) {
+                    noiseSuppressor = runCatching {
+                        android.media.audiofx.NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+                    }.getOrNull()
+                }
+                if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+                    echoCanceler = runCatching {
+                        android.media.audiofx.AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+                    }.getOrNull()
+                }
+                lastRecordingNoiseSuppressed = (noiseSuppressor?.enabled == true) || (echoCanceler?.enabled == true)
+
                 audioRecord.startRecording()
                 val buf = ByteArray(minBuf)
                 val startedAt = System.currentTimeMillis()
@@ -669,11 +694,17 @@ class OfflineVoiceEngine(private val context: Context) {
                 onFinished(Result.failure(t))
             } finally {
                 isRecordingSample = false
+                runCatching { noiseSuppressor?.release() }
+                runCatching { echoCanceler?.release() }
                 runCatching { audioRecord?.stop() }
                 runCatching { audioRecord?.release() }
             }
         }
     }
+
+    @Volatile
+    var lastRecordingNoiseSuppressed: Boolean = false
+        private set
 
     fun stopSampleRecording() {
         isRecordingSample = false

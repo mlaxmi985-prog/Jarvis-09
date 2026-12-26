@@ -153,9 +153,26 @@ def test_studio_storyboard_and_hindi_devanagari_fallback(tmp_path: Path, monkeyp
     assert sb_resp.status_code == 200
     sb = sb_resp.json()
     assert sb["aspect_ratio"] == "9:16"
+    assert sb["character_bible_applied"] is False
     assert len(sb["scenes"]) == 3
     for scene in sb["scenes"]:
         assert scene["visual_prompt"]
         assert "voiceover_hi" in scene and scene["voiceover_hi"]
         assert scene["sfx"]
+
+    bible_resp = client.post(
+        "/studio/storyboard",
+        json={
+            "topic": "Aarav and Sheru Cyber Forest",
+            "character_bible": "Aarav: 10yo boy wearing glowing neon-orange hoodie",
+            "model": "gemini-omni-1.2-flash",
+        },
+    )
+    assert bible_resp.status_code == 200
+    bible_sb = bible_resp.json()
+    assert bible_sb["character_bible_applied"] is True
+    assert len(bible_sb["scenes"]) == 3
+    for scene in bible_sb["scenes"]:
+        assert "neon-orange hoodie" in scene["visual_prompt"]
+
 

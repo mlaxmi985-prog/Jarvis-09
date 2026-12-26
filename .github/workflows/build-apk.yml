@@ -102,6 +102,30 @@ jobs:
           test -f "$MODELS_DIR/sherpa_stt/tiny-decoder.int8.onnx"
           test -f "$MODELS_DIR/sherpa_stt/tiny-tokens.txt"
 
+      - name: Test & Cross-Compile Rust Core (jniLibs)
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cd android_app/rust_core
+          cargo test
+          NDK_BIN="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android24-clang"
+          export CC_armv7_linux_androideabi="$NDK_BIN/armv7a-linux-androideabi24-clang"
+          export AR_armv7_linux_androideabi="$NDK_BIN/llvm-ar"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$NDK_BIN/armv7a-linux-androideabi24-clang"
+          export CC_x86_64_linux_android="$NDK_BIN/x86_64-linux-android24-clang"
+          export AR_x86_64_linux_android="$NDK_BIN/llvm-ar"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$NDK_BIN/x86_64-linux-android24-clang"
+          cargo build --release --target aarch64-linux-android
+          cargo build --release --target armv7-linux-androideabi
+          cargo build --release --target x86_64-linux-android
+          cd ../..
+          mkdir -p android_app/app/src/main/jniLibs/arm64-v8a android_app/app/src/main/jniLibs/armeabi-v7a android_app/app/src/main/jniLibs/x86_64
+          cp android_app/rust_core/target/aarch64-linux-android/release/libjarvis_rust.so android_app/app/src/main/jniLibs/arm64-v8a/
+          cp android_app/rust_core/target/armv7-linux-androideabi/release/libjarvis_rust.so android_app/app/src/main/jniLibs/armeabi-v7a/
+          cp android_app/rust_core/target/x86_64-linux-android/release/libjarvis_rust.so android_app/app/src/main/jniLibs/x86_64/
+
       - name: Run Kotlin Unit Tests
         working-directory: android_app
         run: |

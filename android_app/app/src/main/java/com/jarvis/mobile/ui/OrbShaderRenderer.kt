@@ -43,6 +43,8 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var uStateLoc = -1
     private var uMoodColorLoc = -1
     private var uDayFactorLoc = -1
+    private var uThreatAlertLoc = -1
+    private var uLowPowerLoc = -1
 
     private var widthPx = 1f
     private var heightPx = 1f
@@ -59,6 +61,12 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     @Volatile
     var dayWeatherFactor: Float = 0.45f
+
+    @Volatile
+    var threatAlert: Boolean = false
+
+    @Volatile
+    var lowPowerMode: Boolean = false
 
     private var smoothedAmp: Float = 0f
 
@@ -78,6 +86,8 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
         uStateLoc = GLES30.glGetUniformLocation(programId, "uState")
         uMoodColorLoc = GLES30.glGetUniformLocation(programId, "uMoodColor")
         uDayFactorLoc = GLES30.glGetUniformLocation(programId, "uDayFactor")
+        uThreatAlertLoc = GLES30.glGetUniformLocation(programId, "uThreatAlert")
+        uLowPowerLoc = GLES30.glGetUniformLocation(programId, "uLowPower")
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -109,6 +119,12 @@ class OrbShaderRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
         if (uDayFactorLoc >= 0) {
             GLES30.glUniform1f(uDayFactorLoc, dayWeatherFactor)
+        }
+        if (uThreatAlertLoc >= 0) {
+            GLES30.glUniform1f(uThreatAlertLoc, if (threatAlert) 1.0f else 0.0f)
+        }
+        if (uLowPowerLoc >= 0) {
+            GLES30.glUniform1f(uLowPowerLoc, if (lowPowerMode) 1.0f else 0.0f)
         }
 
         GLES30.glEnableVertexAttribArray(0)
