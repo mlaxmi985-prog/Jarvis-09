@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PROJECT JARVIS</string>
+    <string name="accessibility_service_description">Enables JARVIS Screen Reader (explain/translate/draft replies from current screen) and voice-triggered device navigation shortcuts.</string>
+    <string name="device_admin_description">Monitors failed unlock attempts locally to log potential intruder events inside JARVIS Security Guard.</string>
+</resources>

@@ -20,20 +20,89 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
+      - name: Download & Bundle Real Offline AI Models + Sherpa-ONNX AAR
+        run: |
+          set -euo pipefail
+          LIBS_DIR="android_app/app/libs"
+          MODELS_DIR="android_app/app/src/main/assets/models"
+          mkdir -p "$LIBS_DIR" "$MODELS_DIR/llm" "$MODELS_DIR/stt" "$MODELS_DIR/tts" "$MODELS_DIR/speaker"
+
+          echo "1/6 Downloading Sherpa-ONNX v2.0.4 Android AAR..."
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar" \
+            -o "$LIBS_DIR/sherpa-onnx-2.0.4.aar"
+
+          echo "2/6 Downloading Quantized Qwen2.5-0.5B-Instruct Q4_K_M GGUF..."
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf" \
+            -o "$MODELS_DIR/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+
+          echo "3/6 Downloading Vosk Hindi & Indian-English Offline STT..."
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip" \
+            -o /tmp/vosk-hi.zip
+          unzip -q -o /tmp/vosk-hi.zip -d "$MODELS_DIR/stt"
+          rm -f /tmp/vosk-hi.zip
+
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip" \
+            -o /tmp/vosk-en-in.zip
+          unzip -q -o /tmp/vosk-en-in.zip -d "$MODELS_DIR/stt"
+          rm -f /tmp/vosk-en-in.zip
+
+          echo "4/6 Downloading Piper Hindi (Rohan) & English (Amy) Neural TTS..."
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-rohan-medium.tar.bz2" \
+            -o /tmp/piper-hi.tar.bz2
+          tar -xjf /tmp/piper-hi.tar.bz2 -C "$MODELS_DIR/tts"
+          rm -rf /tmp/piper-hi.tar.bz2 "$MODELS_DIR/tts/vits-piper-hi_IN-rohan-medium/espeak-ng-data"
+
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2" \
+            -o /tmp/piper-en.tar.bz2
+          tar -xjf /tmp/piper-en.tar.bz2 -C "$MODELS_DIR/tts"
+          rm -rf /tmp/piper-en.tar.bz2 "$MODELS_DIR/tts/vits-piper-en_US-amy-low/espeak-ng-data"
+
+          echo "5/6 Downloading Sherpa-ONNX 3DSpeaker Biometrics ONNX Model..."
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx" \
+            -o "$MODELS_DIR/speaker/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+
+          echo "6/6 Verifying bundled artifact sizes..."
+          ls -lh "$LIBS_DIR/sherpa-onnx-2.0.4.aar"
+          ls -lh "$MODELS_DIR/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          ls -lh "$MODELS_DIR/speaker/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+          du -sh "$MODELS_DIR" "$MODELS_DIR"/*
+
+          test $(stat -c%s "$LIBS_DIR/sherpa-onnx-2.0.4.aar") -gt 40000000
+          test $(stat -c%s "$MODELS_DIR/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf") -gt 300000000
+          test $(stat -c%s "$MODELS_DIR/speaker/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx") -gt 15000000
+          test -f "$MODELS_DIR/tts/vits-piper-hi_IN-rohan-medium/hi_IN-rohan-medium.onnx"
+          test -f "$MODELS_DIR/tts/vits-piper-en_US-amy-low/en_US-amy-low.onnx"
+          test -d "$MODELS_DIR/stt/vosk-model-small-hi-0.22"
+          test -d "$MODELS_DIR/stt/vosk-model-small-en-in-0.4"
+
+      - name: Run Kotlin Unit Tests
         working-directory: android_app
         run: |
           chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Heavyweight Debug APK
+        working-directory: android_app
+        run: |
           ./gradlew assembleDebug --no-daemon
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload app-debug.apk Artifact
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-app-debug-apk
           path: android_app/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
           if-no-files-found: error

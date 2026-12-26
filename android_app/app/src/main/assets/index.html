@@ -3,636 +3,859 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PROJECT JARVIS // Mobile Companion</title>
+  <title>PROJECT JARVIS // Master AI OS</title>
   <style>
     :root {
-      --bg: #08080A;
-      --card: #111116;
-      --elev: #181820;
-      --border: #262632;
+      --bg: #070709;
+      --card: #101015;
+      --elev: #171720;
+      --border: #272734;
       --orange: #FF6B00;
-      --orange-soft: #FF8C2A;
+      --orange-bright: #FF9436;
       --text: #F4F4F6;
-      --muted: #9A9AA8;
+      --muted: #9898A8;
       --ok: #22C55E;
       --warn: #F59E0B;
+      --danger: #EF4444;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       margin: 0;
-      padding: 12px 12px 76px 12px;
-      background: var(--bg);
+      padding: 10px 10px 78px 10px;
+      background: radial-gradient(circle at top center, #140D06 0%, #070709 42%);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      line-height: 1.45;
+      line-height: 1.42;
+      font-size: 14px;
     }
 
     .topbar {
-      background: linear-gradient(135deg, #13131A 0%, #0B0B0E 100%);
+      background: linear-gradient(135deg, #15151E 0%, #0B0B10 100%);
       border: 1px solid var(--border);
       border-left: 3px solid var(--orange);
       border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
     }
 
-    .top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .wrap { flex-wrap: wrap; }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    @keyframes pulseOrb {
-      0%, 100% {
-        transform: scale(0.95);
-        box-shadow: 0 0 12px rgba(255, 107, 0, 0.45), inset 0 0 10px rgba(255, 140, 42, 0.6);
-      }
-      50% {
-        transform: scale(1.06);
-        box-shadow: 0 0 24px rgba(255, 107, 0, 0.85), inset 0 0 16px rgba(255, 165, 70, 0.85);
-      }
-    }
-
-    .orb {
-      width: 36px;
-      height: 36px;
-      min-width: 36px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #FF9E44 0%, #FF6B00 48%, #220C00 85%, #08080A 100%);
-      border: 1px solid rgba(255, 107, 0, 0.55);
-      animation: pulseOrb 2.4s ease-in-out infinite;
-    }
-
-    .title {
-      font-size: 1rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      color: #FFFFFF;
-    }
-
-    .sub {
-      font-size: 0.72rem;
-      color: var(--muted);
-    }
-
-    .pill {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      font-family: ui-monospace, monospace;
-      border: 1px solid rgba(255, 107, 0, 0.5);
-      background: rgba(255, 107, 0, 0.14);
-      color: var(--orange-soft);
-    }
-
-    .pill-ok {
-      border-color: rgba(34, 197, 94, 0.45);
-      background: rgba(34, 197, 94, 0.14);
-      color: #4ADE80;
-    }
-
-    .connect-drawer {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      display: none;
-    }
-
-    .connect-drawer.open {
-      display: block;
-    }
-
-    .toggle-btn {
-      background: var(--elev);
-      color: var(--orange-soft);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 0.74rem;
-      font-weight: 700;
+    .core-orb-btn {
+      width: 44px; height: 44px; min-width: 44px; border-radius: 50%;
+      border: 2px solid var(--orange);
+      background: radial-gradient(circle at 32% 32%, #FFB366 0%, #FF6B00 45%, #240B00 85%, #070709 100%);
+      box-shadow: 0 0 18px rgba(255,107,0,0.45);
       cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
     }
+    .core-orb-btn.listening {
+      animation: pulseOrb 1s infinite ease-in-out;
+      box-shadow: 0 0 30px rgba(255,107,0,0.95);
+    }
+    @keyframes pulseOrb {
+      0%, 100% { transform: scale(0.95); }
+      50% { transform: scale(1.1); }
+    }
+
+    .title { font-size: 0.96rem; font-weight: 800; letter-spacing: 0.05em; color: #fff; }
+    .sub { font-size: 0.7rem; color: var(--muted); }
+    .pill {
+      display: inline-block; padding: 3px 7px; border-radius: 6px; font-size: 0.66rem;
+      font-weight: 700; font-family: ui-monospace, monospace;
+      border: 1px solid rgba(255,107,0,0.5); background: rgba(255,107,0,0.14); color: var(--orange-bright);
+    }
+    .pill.ok { border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.15); color: #86EFAC; }
+    .pill.danger { border-color: rgba(239,68,68,0.6); background: rgba(239,68,68,0.16); color: #FCA5A5; }
 
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px;
-      margin-bottom: 12px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .card h3 {
+      margin: 0 0 8px 0; font-size: 0.84rem; font-weight: 800;
+      letter-spacing: 0.04em; text-transform: uppercase; color: var(--orange-bright);
     }
 
-    .card-accent {
-      border-left: 3px solid var(--orange);
-    }
-
-    h2 {
-      font-size: 0.96rem;
-      margin: 0 0 8px 0;
-      color: #FFFFFF;
-    }
-
-    label {
-      display: block;
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin: 8px 0 4px 0;
-    }
+    label { display: block; font-size: 0.72rem; color: var(--muted); margin: 6px 0 3px 0; font-weight: 600; }
 
     input, select, textarea {
-      width: 100%;
-      background: #0A0A0E;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 0.88rem;
-      font-family: inherit;
+      width: 100%; background: var(--elev); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 0.84rem; font-family: inherit;
     }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--orange); }
 
-    .btn-primary {
-      width: 100%;
-      min-height: 44px;
-      margin-top: 10px;
-      background: var(--orange);
-      color: #08080A;
-      font-weight: 800;
-      font-size: 0.88rem;
-      border: none;
-      border-radius: 9px;
-      cursor: pointer;
+    .btn {
+      background: var(--orange); color: #08080A; border: none; border-radius: 8px;
+      padding: 8px 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;
     }
-
-    .btn-sec {
-      min-height: 38px;
-      background: var(--elev);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
+    .btn.sec {
+      background: var(--elev); color: var(--text); border: 1px solid var(--border);
     }
+    .btn.ok { background: var(--ok); color: #051A0D; }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.small { padding: 5px 9px; font-size: 0.72rem; }
 
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .chip-row::-webkit-scrollbar { display: none; }
     .chip {
-      background: #171720;
-      color: var(--orange-soft);
-      border: 1px solid #2D2D3B;
-      border-radius: 999px;
-      padding: 6px 11px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
+      white-space: nowrap; background: var(--elev); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 99px; padding: 5px 10px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
     }
+    .chip.active { border-color: var(--orange); background: rgba(255,107,0,0.2); color: #fff; }
 
-    .log-box {
-      background: #09090C;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px;
-      max-height: 230px;
-      overflow-y: auto;
-      font-size: 0.82rem;
-      white-space: pre-wrap;
+    .chat-box {
+      max-height: 310px; overflow-y: auto; background: #09090D; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; margin-bottom: 8px;
     }
-
     .msg {
-      padding: 8px 10px;
-      border-radius: 8px;
-      margin-bottom: 8px;
+      padding: 8px 10px; border-radius: 9px; margin-bottom: 7px; font-size: 0.83rem;
+      white-space: pre-wrap; word-break: break-word;
     }
+    .msg.user { background: rgba(255,107,0,0.14); border: 1px solid rgba(255,107,0,0.35); margin-left: 14%; }
+    .msg.bot { background: #14141D; border: 1px solid var(--border); margin-right: 6%; }
+    .msg-meta { font-size: 0.65rem; color: var(--orange-bright); font-family: ui-monospace, monospace; margin-bottom: 2px; }
 
-    .msg-user {
-      background: #1E1E27;
-      color: var(--orange-soft);
-      text-align: right;
-    }
-
-    .msg-bot {
-      background: #13100E;
-      border-left: 3px solid var(--orange);
-    }
-
-    .prompt-box {
-      background: #09090D;
-      border: 1px dashed #323242;
-      border-radius: 8px;
-      padding: 9px;
-      font-family: ui-monospace, monospace;
-      font-size: 0.74rem;
-      color: #D4D4E0;
-      margin-top: 6px;
-      word-break: break-word;
-    }
-
-    .scene-hdr {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      gap: 6px;
-    }
-
-    .tab-panel {
-      display: none;
-    }
-
-    .tab-panel.active {
-      display: block;
-    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
     .bottom-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: #0B0B10;
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      z-index: 50;
+      position: fixed; left: 0; right: 0; bottom: 0; background: #0A0A0F;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(6, 1fr);
+      z-index: 60; padding: 4px 2px;
     }
-
     .nav-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      padding: 10px 4px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
+      background: transparent; border: none; color: var(--muted); padding: 6px 2px;
+      font-size: 0.64rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
     }
+    .nav-btn.active { color: var(--orange-bright); }
 
-    .nav-btn.active {
-      color: var(--orange);
-      border-top: 2px solid var(--orange);
-      background: rgba(255, 107, 0, 0.08);
+    .meter-bar { width: 100%; height: 8px; background: #181822; border-radius: 99px; overflow: hidden; margin: 6px 0; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #FF6B00, #FFB366); transition: width 0.08s; }
+
+    .hud-screen {
+      background: radial-gradient(circle at center, #1F0D02 0%, #050507 70%);
+      border: 2px solid var(--orange); border-radius: 16px; padding: 16px; text-align: center;
     }
+    .hud-num { font-size: 2.3rem; font-weight: 900; font-family: ui-monospace, monospace; color: #fff; }
+    .list-item {
+      background: #13131B; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; margin-bottom: 6px; font-size: 0.78rem;
+    }
+    .toast-bar {
+      position: fixed; top: 10px; left: 12px; right: 12px; z-index: 99;
+      background: #1A120A; border: 1px solid var(--orange); color: #fff;
+      padding: 9px 12px; border-radius: 10px; font-size: 0.8rem; display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+    }
+    .switch-line {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 0; border-bottom: 1px solid #1E1E28; font-size: 0.82rem;
+    }
+    .switch-line input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--orange); }
   </style>
 </head>
 <body>
+  <div id="toastBar" class="toast-bar"></div>
 
-  <!-- Top Header + Quick Streamlit Network Bridge Toggle -->
+  <!-- Top Core Status Bar -->
   <div class="topbar">
-    <div class="top-row">
-      <div class="brand">
-        <div class="orb" id="jarvisOrb"></div>
+    <div class="row">
+      <div class="row" style="gap:10px;">
+        <button id="topOrbBtn" class="core-orb-btn" onclick="toggleVoiceMic()" title="Tap for Voice Command"></button>
         <div>
-          <div class="title">⚡ PROJECT JARVIS</div>
-          <div class="sub">Offline Companion • 07 Animation Studio</div>
+          <div class="title">PROJECT JARVIS // OS v2</div>
+          <div class="sub" id="statusSubline">Initializing Hybrid Brain & Voice Engines...</div>
         </div>
       </div>
-      <button class="toggle-btn" onclick="toggleNetworkDrawer()">🔗 Network / PC</button>
-    </div>
-
-    <div class="connect-drawer" id="networkDrawer">
-      <label for="streamlitUrl">Connect to Local Streamlit Dashboard (same Wi-Fi or adb reverse):</label>
-      <input id="streamlitUrl" type="url" placeholder="http://192.168.1.10:8501" />
-      <div class="chip-row">
-        <button class="chip" onclick="setUrlPreset('http://127.0.0.1:8501')">127.0.0.1 (USB adb)</button>
-        <button class="chip" onclick="setUrlPreset('http://10.0.2.2:8501')">10.0.2.2 (Emulator)</button>
-        <button class="chip" onclick="setUrlPreset('http://192.168.1.10:8501')">Wi-Fi LAN</button>
+      <div style="text-align:right;">
+        <span class="pill" id="netBadge">OFFLINE</span><br/>
+        <span class="pill" id="llmBadge" style="margin-top:3px;">GGUF: CHECK</span>
       </div>
-      <div style="display:flex; gap:8px; margin-top:8px;">
-        <button class="btn-primary" style="margin-top:0; flex:2;" onclick="connectStreamlit()">Launch Live Streamlit</button>
-        <button class="btn-sec" style="flex:1;" onclick="toggleNetworkDrawer()">Stay Offline</button>
+    </div>
+    <div class="row wrap" style="margin-top:8px;">
+      <span class="pill" id="telemetryPill">BAT --% | RAM --MB</span>
+      <div class="row" style="gap:5px;">
+        <button class="btn small sec" onclick="openCameraVision()">📷 Vision</button>
+        <button class="btn small sec" onclick="toggleFloatingOrb(true)">🟠 Orb</button>
+        <button class="btn small danger" onclick="stopAllVoice()">⏹ Stop</button>
       </div>
     </div>
   </div>
 
-  <!-- TAB 1: JARVIS COMMAND CENTER -->
-  <div id="tab-jarvis" class="tab-panel active">
-    <div class="card card-accent">
-      <div class="scene-hdr">
-        <h2 style="margin:0;">Voice &amp; Command Core</h2>
-        <span class="pill" id="orbStatusPill">OFFLINE READY</span>
+  <!-- TAB 1: CORE AI BRAIN & MULTI-AGENT CHAT -->
+  <div id="tab-core" class="tab-panel active">
+    <div class="card">
+      <div class="row" style="margin-bottom:6px;">
+        <h3 style="margin:0;">Hybrid Brain & Expert Modes</h3>
+        <label style="margin:0; display:flex; align-items:center; gap:5px; color:#fff;">
+          <input type="checkbox" id="multiAgentChk" style="width:16px;height:16px;" /> Multi-Agent Team
+        </label>
       </div>
-      <div class="log-box" id="cmdLog">
-        <div class="msg msg-bot">⚡ JARVIS Offline Companion ready. Run Hinglish/English commands or inspect Aarav &amp; Sheru 9:16 Studio scripts offline.</div>
+
+      <div class="grid2" style="margin-bottom:8px;">
+        <select id="brainModeSel" onchange="saveQuickModes()">
+          <option value="auto">Brain: Auto (Cloud -> Local)</option>
+          <option value="offline">Brain: 100% Offline GGUF</option>
+          <option value="online">Brain: Cloud Super-Brain</option>
+        </select>
+        <select id="expertModeSel" onchange="saveQuickModes()">
+          <option value="coding">Skill: Coding & Tech Master</option>
+          <option value="cybersecurity">Skill: Cybersecurity (Defensive)</option>
+          <option value="creative">Skill: Creative 3D / 9:16 Studio</option>
+          <option value="tutor">Skill: All-Knowledge Tutor</option>
+        </select>
       </div>
-      <input id="cmdInput" placeholder="Sheru Episode 6 ka script likho..." />
-      <div class="chip-row">
-        <button class="chip" onclick="runQuickCmd('Sheru Episode 6 ka script likho')">Sheru Ep 6 Script</button>
-        <button class="chip" onclick="runQuickCmd('7 PM upload check karo')">7 PM Upload Check</button>
-        <button class="chip" onclick="runQuickCmd('JARVIS, brief me')">Morning Briefing</button>
-        <button class="chip" onclick="startVoiceInput()">🎙️ Mic Command</button>
+
+      <div class="chip-row" style="margin-bottom:8px;">
+        <button class="chip" onclick="quickAsk('Haan bhai, aaj ka top daily focus aur brief batao')">Daily Brief</button>
+        <button class="chip" onclick="quickAsk('Write clean Kotlin Coroutine retry helper with exponential backoff')">Kotlin Code</button>
+        <button class="chip" onclick="quickAsk('Sheru aur Aarav Episode 7 ka 9:16 3D anime script likho')">3D Anime Script</button>
+        <button class="chip" onclick="quickAsk('Explain uploaded document summary & action items')">Ask My PDF</button>
+        <button class="chip" onclick="readActiveScreenToChat()">Read Active Screen</button>
       </div>
-      <button class="btn-primary" onclick="sendCmd()">Execute Offline Command</button>
+
+      <div id="brainProgressLine" class="sub" style="margin-bottom:6px; color:var(--orange-bright);"></div>
+      <div class="chat-box" id="chatFeed"></div>
+
+      <div class="meter-bar"><div class="meter-fill" id="orbMeterFill"></div></div>
+      <div id="sttLiveBanner" class="sub" style="min-height:16px; color:#FFB366;"></div>
+
+      <div class="row" style="margin-top:6px;">
+        <input id="chatInput" placeholder="Ask anything (Hindi/Hinglish/English)..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="btn sec" onclick="toggleVoiceMic()" id="micBtn">🎙️</button>
+        <button class="btn" onclick="sendChat()">Ask</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <label style="margin:0; display:flex; align-items:center; gap:5px;">
+          <input type="checkbox" id="speakRepliesChk" checked style="width:16px;height:16px;" /> Speak Replies Human-Style
+        </label>
+        <button class="btn small sec" onclick="bridgeCall('clearChat')">Clear Chat</button>
+      </div>
     </div>
   </div>
 
-  <!-- TAB 2: 07 // CONTENT & ANIMATION STUDIO (AARAV & SHERU SERIES) -->
-  <div id="tab-studio" class="tab-panel">
-    <div class="card card-accent">
-      <h2>🧬 Character Consistency Vault (Locked)</h2>
-      <div style="margin-bottom:8px;">
-        <span class="pill">🔒 Aarav</span>
-        <span style="font-size:0.78rem; color:var(--muted);">9-year-old South Asian boy, messy dark hair, warm amber eyes, burnt-orange zip hoodie, indigo cargo joggers, white-and-orange sneakers (Pixar 3D).</span>
+  <!-- TAB 2: MY VOICE, VOICE CLONING & BIOMETRICS -->
+  <div id="tab-voice" class="tab-panel">
+    <div class="card">
+      <h3>My Voice Setup (1-2 Min Clean Hindi/Hinglish)</h3>
+      <div class="sub">Record your own voice sample so JARVIS clones your tone (ElevenLabs / XTTS-v2) AND locks sensitive actions to your Speaker Biometric Print.</div>
+      <div class="meter-bar"><div class="meter-fill" id="sampleMeterFill"></div></div>
+      <div id="sampleStatusText" class="sub" style="margin-bottom:8px;">Ready to record WAV (16kHz mono).</div>
+      <div class="grid2">
+        <button class="btn" onclick="startSampleRec()">⏺ Record My Voice</button>
+        <button class="btn danger" onclick="bridgeCall('stopVoiceSampleRecording')">⏹ Save WAV</button>
+        <button class="btn sec" onclick="bridgeCall('uploadVoiceSampleFile')">📁 Upload Sample</button>
+        <button class="btn sec" onclick="testSpeech()">🔊 Test Voice Output</button>
       </div>
-      <div>
-        <span class="pill">🔒 Sheru</span>
-        <span style="font-size:0.78rem; color:var(--muted);">Compact golden-amber Indian pariah puppy, floppy black-tipped ears, left ear notch, black collar with glowing signal-orange hex tag (3D plush fur).</span>
-      </div>
-      <button class="btn-sec" style="margin-top:8px; width:100%;" onclick="copyLockedCharacters()">Copy Locked Character Prompt Block</button>
     </div>
 
     <div class="card">
-      <h2>🎬 07 // Content &amp; Animation Studio</h2>
-      <label for="epSelect">Select Aarav &amp; Sheru Episode</label>
-      <select id="epSelect" onchange="renderStudioEpisode()">
-        <option value="ep5">Ep 5 (Part 1 Cliffhanger): Sheru Finds the Hidden Signal Tower</option>
-        <option value="ep6" selected>Ep 6 (Part 2 Payoff): Sheru &amp; Aarav Escape the Vault</option>
+      <h3>Voice Biometrics Lock (Sherpa-ONNX 3DSpeaker)</h3>
+      <div id="bioStatusText" class="sub" style="margin-bottom:8px;">Status: Checking...</div>
+      <div class="grid2">
+        <button class="btn ok" onclick="toastResult(bridgeCall('enrollBiometricFromSavedSample'))">🧬 Enroll From Sample</button>
+        <button class="btn sec" onclick="toastResult(bridgeCall('verifyBiometricLastSpoken'))">✅ Test Last Mic Clip</button>
+        <button class="btn small danger" onclick="bridgeCall('clearBiometricVoiceprint')">Reset Voiceprint</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Voice Engine & API Cloning</h3>
+      <label>Active TTS Voice Engine</label>
+      <select id="voiceProviderSel">
+        <option value="offline_sherpa">Offline Neural Piper (Hindi Rohan + EN Amy)</option>
+        <option value="elevenlabs">Online ElevenLabs Instant Voice Clone</option>
+        <option value="xtts">Online / LAN Coqui XTTS-v2 Stream</option>
+        <option value="system_tts">Android System TTS</option>
       </select>
-    </div>
-
-    <div id="studioScenesContainer"></div>
-  </div>
-
-  <!-- TAB 3: 7 PM IST EPISODE TRACKER -->
-  <div id="tab-schedule" class="tab-panel">
-    <div class="card card-accent">
-      <div class="scene-hdr">
-        <h2 style="margin:0;">📅 7:00 PM IST Series Tracker</h2>
-        <span class="pill pill-ok">YT • IG • FB</span>
+      <label>Offline STT Language (Vosk Bundled)</label>
+      <select id="sttLangSel">
+        <option value="hi">Hindi + Hinglish (vosk-model-small-hi)</option>
+        <option value="en-in">Indian English (vosk-model-small-en-in)</option>
+      </select>
+      <label>ElevenLabs API Key</label>
+      <input id="elApiKeyInp" type="password" placeholder="sk_..." />
+      <label>Cloned ElevenLabs Voice ID</label>
+      <div class="row">
+        <input id="elVoiceIdInp" placeholder="Auto-filled when you click Clone Now" />
+        <button class="btn small" onclick="cloneOnElevenLabs()">Clone Now</button>
       </div>
-      <p style="font-size:0.78rem; color:var(--muted); margin:0 0 10px 0;">
-        Tap status on any episode to track Part 1 / Part 2 cliffhanger progress offline.
-      </p>
-      <div id="episodeList"></div>
+      <label>XTTS-v2 Server URL (Optional)</label>
+      <input id="xttsUrlInp" placeholder="http://192.168.1.50:8020/tts_to_audio/" />
+      <div class="switch-line"><span>Natural Barge-In (Interrupt TTS on speech)</span><input type="checkbox" id="bargeInChk" /></div>
+      <div class="switch-line"><span>Require Voice Biometric Lock for SMS/Termux/SOS</span><input type="checkbox" id="bioLockChk" /></div>
+      <button class="btn" style="width:100%; margin-top:10px;" onclick="saveAllSettings()">💾 Save Voice Settings</button>
     </div>
   </div>
 
-  <!-- TAB 4: GUARDIAN & SETUP -->
-  <div id="tab-guardian" class="tab-panel">
-    <div class="card card-accent">
-      <h2>🛡️ GUARDIAN Security Status</h2>
-      <div style="font-size:0.82rem; color:var(--muted);">
-        <p>• <strong style="color:#fff;">External Services:</strong> Read-only by default; outbound emails/calendar writes require hash-bound human approval on PC.</p>
-        <p>• <strong style="color:#fff;">Voice Privacy:</strong> Microphone activates strictly on push-to-talk; no background continuous recording.</p>
-        <p>• <strong style="color:#fff;">Local Streamlit Bridge:</strong> Start Streamlit on your PC (`python -m streamlit run app.py`) and forward via `adb reverse tcp:8501 tcp:8501` or LAN IP.</p>
+  <!-- TAB 3: SMART CALLS, DEVICE AUTOMATION, TRANSLATOR & 3D STUDIO -->
+  <div id="tab-control" class="tab-panel">
+    <div class="card">
+      <h3>Smart Call Auto-Attend & WhatsApp/SMS Auto-Pilot</h3>
+      <div class="switch-line"><span>Human-Style Call Screening & Auto-Attend</span><input type="checkbox" id="autoAttendChk" onchange="saveAllSettings()" /></div>
+      <div class="switch-line"><span>WhatsApp & SMS Auto-Pilot (Human Hinglish)</span><input type="checkbox" id="waAutoPilotChk" onchange="saveAllSettings()" /></div>
+      <label>Add VIP / Friend / Family Contact</label>
+      <div class="grid2">
+        <input id="vipNameInp" placeholder="Name (e.g. Rahul)" />
+        <input id="vipPhoneInp" placeholder="Phone (+91...)" />
+        <select id="vipRelSel">
+          <option value="friend">Friend (Casual Tone)</option>
+          <option value="vip">VIP Priority</option>
+          <option value="family">Family (Polite Tone)</option>
+          <option value="work">Work / Client</option>
+        </select>
+        <button class="btn" onclick="addVip()">+ Save VIP</button>
+      </div>
+      <div id="vipList" style="margin-top:8px;"></div>
+      <h3 style="margin-top:10px;">Recent Post-Call Summaries</h3>
+      <div id="callLogsList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Device Automation & No-Code Voice Macros</h3>
+      <div class="grid3" style="margin-bottom:8px;">
+        <button class="btn sec" onclick="toastResult(bridgeCall('toggleFlashlight'))">🔦 Torch</button>
+        <button class="btn sec" onclick="toastResult(bridgeCall('setBrightness', 90))">☀️ Max Bright</button>
+        <button class="btn sec" onclick="toastResult(bridgeCall('setBrightness', 25))">🌙 Dim 25%</button>
+      </div>
+      <div class="row" style="margin-bottom:6px;">
+        <input id="appLaunchInp" placeholder="App name (e.g. WhatsApp, YouTube, Termux)" />
+        <button class="btn small" onclick="toastResult(bridgeCall('openApp', val('appLaunchInp')))">Open</button>
+      </div>
+      <div class="row" style="margin-bottom:6px;">
+        <input id="termuxCmdInp" placeholder="Termux command (e.g. python3 script.py)" />
+        <button class="btn small sec" onclick="toastResult(bridgeCall('runTermux', val('termuxCmdInp')))">Termux</button>
+      </div>
+      <label>Teach Macro By Sentence / Voice</label>
+      <div class="row">
+        <input id="macroSentenceInp" placeholder="When I say Drive Mode, turn on Auto-Attend Calls, flashlight off" />
+        <button class="btn small" onclick="toastResult(bridgeCall('saveVoiceMacroFromSentence', val('macroSentenceInp')))">Teach</button>
+      </div>
+      <div id="macrosList" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Real-Time 2-Way Translator (ML Kit Offline + Hinglish)</h3>
+      <div class="grid2">
+        <select id="trSrcSel"><option value="hi">Hindi / Hinglish</option><option value="en">English</option><option value="mr">Marathi</option><option value="es">Spanish</option></select>
+        <select id="trDstSel"><option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option><option value="es">Spanish</option></select>
+      </div>
+      <textarea id="trInputTxt" rows="2" style="margin-top:6px;" placeholder="Enter or speak text to translate..."></textarea>
+      <div class="row" style="margin-top:6px;">
+        <button class="btn" onclick="runTranslate()">Translate & Speak</button>
+        <span id="trOutTxt" class="sub" style="color:#fff;"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>07 // Content Studio (Aarav & Sheru 9:16 Locked Vault)</h3>
+      <select id="epSel" onchange="renderStudio()">
+        <option value="ep5">Ep 5 (Part 1 Cliffhanger): Hidden Signal Tower</option>
+        <option value="ep6">Ep 6 (Part 2 Payoff): Escape the Vault</option>
+      </select>
+      <div id="studioScenesContainer" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: HANDS-FREE IRON MAN DRIVING HUD -->
+  <div id="tab-hud" class="tab-panel">
+    <div class="hud-screen">
+      <div class="sub" style="letter-spacing:0.18em; color:var(--orange-bright);">IRON MAN HANDS-FREE HUD</div>
+      <div class="hud-num" id="hudClock">--:--</div>
+      <div class="grid2" style="margin:12px 0;">
+        <div class="card" style="margin:0;">
+          <div class="sub">GPS SPEED</div>
+          <div class="hud-num" style="font-size:1.7rem;" id="hudSpeed">0.0</div>
+          <div class="sub">km/h</div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="sub">POWER & RAM</div>
+          <div class="hud-num" style="font-size:1.7rem;" id="hudBattery">--%</div>
+          <div class="sub" id="hudRamSub">-- MB Free</div>
+        </div>
+      </div>
+      <div id="hudCallBanner" class="list-item" style="text-align:left;">Latest Call / Alert: Standby — Auto-Attend ready.</div>
+      <div class="grid2" style="margin-top:10px;">
+        <button class="btn" style="padding:14px;" onclick="toggleVoiceMic()">🎙️ SPEAK COMMAND</button>
+        <button class="btn danger" style="padding:14px;" onclick="stopAllVoice()">⏹ BARGE-IN STOP</button>
+        <button class="btn sec" onclick="bridgeCall('requestPermissionAction','hud_wakelock_on'); toast('HUD Keep-Screen-On enabled')">☀️ Screen Lock ON</button>
+        <button class="btn danger" onclick="toastResult(bridgeCall('triggerSosNow'))">🆘 SILENT SOS</button>
       </div>
     </div>
   </div>
 
-  <!-- Bottom Tab Bar -->
+  <!-- TAB 5: VAULT, DOCUMENTS, LOCAL GGUF BRAIN, PC BRIDGE & BACKUP -->
+  <div id="tab-vault" class="tab-panel">
+    <div class="card">
+      <h3>Local AI Model & Cloud Brain Keys</h3>
+      <label>Your Name</label>
+      <input id="userNameInp" placeholder="Boss" />
+      <label>Daily Routine Context</label>
+      <input id="routineInp" placeholder="Wake 6:30am, office 10-7pm, evening studio work" />
+      <div class="grid2" style="margin-top:8px;">
+        <button class="btn" onclick="bridgeCall('warmupOfflineLlm')">🔥 Warmup Offline GGUF</button>
+        <button class="btn sec" onclick="bridgeCall('pickCustomGgufModel')">📦 Load Custom .GGUF</button>
+      </div>
+      <label>Online AI Provider & Keys</label>
+      <select id="cloudProvSel">
+        <option value="gemini">Google Gemini API</option>
+        <option value="openai">OpenAI ChatGPT API</option>
+        <option value="custom">Custom OpenAI Endpoint</option>
+      </select>
+      <label>Gemini API Key</label>
+      <input id="geminiKeyInp" type="password" placeholder="AIza..." />
+      <label>OpenAI / Custom API Key</label>
+      <input id="openAiKeyInp" type="password" placeholder="sk-..." />
+      <label>Custom Endpoint URL (Optional)</label>
+      <input id="customUrlInp" placeholder="https://api.groq.com/openai/v1" />
+      <div class="switch-line"><span>Enable Live Web Search (Online Mode)</span><input type="checkbox" id="webSearchChk" /></div>
+      <button class="btn" style="width:100%; margin-top:8px;" onclick="saveAllSettings()">💾 Save Brain & Keys</button>
+    </div>
+
+    <div class="card">
+      <h3>Local Document, PDF & Image/Bill Brain</h3>
+      <button class="btn" style="width:100%; margin-bottom:8px;" onclick="bridgeCall('pickDocumentForBrain')">📄 Upload PDF / TXT / Receipt Image (OCR)</button>
+      <div id="docsList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Persistent Long-Term Memory Vault</h3>
+      <div class="grid2">
+        <input id="memKeyInp" placeholder="Key (e.g. Bike Number)" />
+        <input id="memValInp" placeholder="Value (e.g. DL01AB1234)" />
+      </div>
+      <button class="btn small" style="margin-top:6px; width:100%;" onclick="addMem()">+ Save Fact Forever</button>
+      <div id="memList" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Local Wi-Fi / PC Bridge & Encrypted Backup</h3>
+      <label>PC WebSocket Sync URL</label>
+      <div class="row">
+        <input id="pcWsInp" placeholder="ws://192.168.1.100:8765" />
+        <button class="btn small" onclick="bridgeCall('connectPcBridge', val('pcWsInp'))">Connect</button>
+        <button class="btn small sec" onclick="toastResult(bridgeCall('sendClipboardToPc'))">Sync Clip</button>
+      </div>
+      <label style="margin-top:10px;">AES-256 Encrypted Backup Passphrase (min 6 chars)</label>
+      <input id="bakPassInp" type="password" placeholder="Secret passphrase for .jarvisbak" />
+      <div class="grid2" style="margin-top:6px;">
+        <button class="btn ok" onclick="bridgeCall('exportEncryptedBackup', val('bakPassInp'))">🔐 Export Vault</button>
+        <button class="btn sec" onclick="bridgeCall('importEncryptedBackup', val('bakPassInp'))">🔓 Restore Vault</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 6: SECURITY GUARD, SOS, PERMISSIONS & PC STREAMLIT BRIDGE -->
+  <div id="tab-guard" class="tab-panel">
+    <div class="card">
+      <h3>Security Guard, Phishing Scanner & Secret SOS</h3>
+      <div class="switch-line"><span>Auto Scam / Phishing Link Guard</span><input type="checkbox" id="phishingChk" onchange="saveAllSettings()" /></div>
+      <label>Secret Voice SOS Phrase (Works Offline)</label>
+      <div class="row">
+        <input id="sosPhraseInp" placeholder="red alert jarvis" />
+        <button class="btn small" onclick="saveAllSettings()">Save</button>
+        <button class="btn small danger" onclick="toastResult(bridgeCall('triggerSosNow'))">Test SOS</button>
+      </div>
+      <label>Scan Any Link / SMS Manually</label>
+      <div class="row">
+        <input id="phishTestInp" placeholder="Paste suspicious SMS or URL..." />
+        <button class="btn small sec" onclick="testPhishing()">Scan</button>
+      </div>
+      <div id="phishTestRes" class="sub" style="margin-top:5px;"></div>
+      <h3 style="margin-top:10px;">Security & Intruder Log</h3>
+      <div id="secLogsList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Guided Android Permissions & Services</h3>
+      <button class="btn" style="width:100%; margin-bottom:8px;" onclick="bridgeCall('requestPermissionAction','core_all')">⚡ Grant Core Permissions (Mic, Cam, GPS, Phone, SMS)</button>
+      <div class="grid2">
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','overlay')" id="perm-overlay">Floating Overlay</button>
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','accessibility')" id="perm-acc">Screen Reader</button>
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','notification_listener')" id="perm-notif">Notif Auto-Pilot</button>
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','device_admin')" id="perm-admin">Intruder Guard</button>
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','call_screening')">Call Screening Role</button>
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','write_settings')" id="perm-write">Write Brightness</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>PC Streamlit 10-Agent Dashboard Bridge</h3>
+      <div class="row">
+        <input id="streamlitUrlInp" placeholder="http://192.168.1.100:8501" />
+        <button class="btn small" onclick="openPcStreamlit()">Launch Live UI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom 6-Tab Navigation -->
   <div class="bottom-nav">
-    <button class="nav-btn active" onclick="switchTab('jarvis', this)">⚡ JARVIS</button>
-    <button class="nav-btn" onclick="switchTab('studio', this)">🎬 STUDIO</button>
-    <button class="nav-btn" onclick="switchTab('schedule', this)">📅 7 PM</button>
-    <button class="nav-btn" onclick="switchTab('guardian', this)">🛡️ GUARDIAN</button>
+    <button class="nav-btn active" onclick="showTab('core', this)">⚡<span>CORE</span></button>
+    <button class="nav-btn" onclick="showTab('voice', this)">🎙️<span>VOICE</span></button>
+    <button class="nav-btn" onclick="showTab('control', this)">📱<span>CONTROL</span></button>
+    <button class="nav-btn" onclick="showTab('hud', this)">🚘<span>HUD</span></button>
+    <button class="nav-btn" onclick="showTab('vault', this)">🧠<span>VAULT</span></button>
+    <button class="nav-btn" onclick="showTab('guard', this)">🛡️<span>GUARD</span></button>
   </div>
 
   <script>
     const LOCKED_PREFIX =
-      "Consistent 3D Characters Locked: [Aarav: 9-year-old curious South Asian boy, messy dark-brown hair, warm amber eyes, wearing burnt-orange zip hoodie, charcoal tee, indigo joggers, white-and-orange sneakers] | [Sheru: compact golden-amber Indian pariah puppy, floppy black-tipped ears, crescent notch on left ear, black collar with glowing signal-orange hex tag]. ";
+      "Consistent 3D Characters Locked: [Aarav: 9-year-old South Asian boy, messy dark-brown hair, warm amber eyes, wearing burnt-orange zip hoodie, charcoal tee, indigo joggers, white-and-orange sneakers] | [Sheru: compact golden-amber Indian pariah puppy, floppy black-tipped ears, crescent notch on left ear, black collar with glowing signal-orange hex tag]. ";
 
     const EPISODES_DATA = {
       ep5: {
-        title: "Ep 5 (Part 1 Cliffhanger): Sheru Finds the Hidden Signal Tower",
         scenes: [
-          {
-            num: 1,
-            time: "00:00 - 00:07",
-            caption: "SIGNAL DETECTED!",
-            vo: "[Suspenseful] Ruko! [Pause 0.4s] Sheru ke collar se achanak laal signal kyun chamka?",
-            prompt: LOCKED_PREFIX + "Scene Action: Dimly lit twilight alley, glowing orange signal beam illuminates Aarav and Sheru looking shocked at Sheru's blinking collar. Camera: Fast dolly push-in. Framing: 9:16 vertical, stylized 3D animated short, volumetric orange rim light.",
-            sfx: "Sub-bass drop + collar beacon pulse"
-          },
-          {
-            num: 2,
-            time: "00:07 - 00:22",
-            caption: "HIDDEN HATCH",
-            vo: "[Whisper] Dhyan se dekho... [Pause 0.5s] Is purani deewar ke neeche ek secret metal hatch chhupa hai.",
-            prompt: LOCKED_PREFIX + "Scene Action: Aarav kneels with a small flashlight while Sheru scratches moss off a glowing obsidian metal hatch in the ground. Camera: Over-the-shoulder tracking pan. Framing: 9:16 vertical 3D.",
-            sfx: "Footsteps + metallic scrape + chime"
-          },
-          {
-            num: 3,
-            time: "00:22 - 00:45",
-            caption: "LOCK ENGAGED!",
-            vo: "[Suspenseful] Darwaza khulte hi andar se kisi ne hatch lock kar diya! [Pause 0.5s] Part 2 kal shaam 7 baje!",
-            prompt: LOCKED_PREFIX + "Scene Action: Dramatic silhouette frame as heavy orange-lit vault hatch slams shut behind Aarav and Sheru. Camera: Slow dramatic pull-back zoom-out. Framing: 9:16 vertical 3D.",
-            sfx: "Heavy vault slam + suspense sting"
-          }
+          { num: 1, time: "00:00 - 00:07", vo: "[Suspenseful] Ruko! Sheru ke collar se achanak laal signal kyun chamka?", prompt: LOCKED_PREFIX + "Dim twilight alley, glowing orange collar beacon illuminates shocked expressions. Camera: Fast push-in. Framing: 9:16 3D." },
+          { num: 2, time: "00:07 - 00:22", vo: "[Whisper] Dhyan se dekho... deewar ke neeche ek secret metal hatch chhupa hai.", prompt: LOCKED_PREFIX + "Aarav with flashlight, Sheru scratching moss off obsidian vault hatch. Camera: Over-shoulder pan. Framing: 9:16 3D." },
+          { num: 3, time: "00:22 - 00:45", vo: "[Urgent] Darwaza khulte hi hatch lock ho gaya! Part 2 kal shaam 7 baje!", prompt: LOCKED_PREFIX + "Vault hatch slams shut silhouette rim light. Camera: Dramatic pull-back. Framing: 9:16 3D." }
         ]
       },
       ep6: {
-        title: "Ep 6 (Part 2 Payoff): Sheru & Aarav Escape the Vault",
         scenes: [
-          {
-            num: 1,
-            time: "00:00 - 00:07",
-            caption: "TRAPPED INSIDE!",
-            vo: "[Suspenseful] Pichle episode mein hatch lock ho gaya tha... [Pause 0.4s] Par Sheru ne andhere mein ek amber frequency pakad li!",
-            prompt: LOCKED_PREFIX + "Scene Action: Inside dark obsidian underground vault, Sheru's glowing orange collar illuminates holographic frequency rings floating around Aarav. Camera: Tight 3D close-up push-in. Framing: 9:16 vertical 3D.",
-            sfx: "Vault echo + harmonic synth hum"
-          },
-          {
-            num: 2,
-            time: "00:07 - 00:24",
-            caption: "CODE UNLOCKED",
-            vo: "[Excited] Aarav ne collar frequency decode ki aur teen glowing symbols sahi order mein set kar diye!",
-            prompt: LOCKED_PREFIX + "Scene Action: Heroic low-angle 3D shot, Aarav aligns three floating burnt-orange holographic locks while Sheru barks excitedly. Camera: 180-degree orbital arc shot. Framing: 9:16 vertical 3D.",
-            sfx: "Tactile UI chimes + rising synth swell"
-          },
-          {
-            num: 3,
-            time: "00:24 - 00:45",
-            caption: "ESCAPE @ 7 PM IST",
-            vo: "[Urgent] Hatch khul gaya, par tower par ek naya message flash hua! [Pause 0.5s] Agle episode ke liye 7 PM par milte hain!",
-            prompt: LOCKED_PREFIX + "Scene Action: Vault hatch opens into starry night sky as Aarav and Sheru leap out safely looking toward a distant glowing signal tower. Camera: Energetic follow-cam pull-back. Framing: 9:16 vertical 3D.",
-            sfx: "Whoosh + triumphant warm chord"
-          }
+          { num: 1, time: "00:00 - 00:07", vo: "[Suspenseful] Pichle episode me hatch lock ho gaya tha... par Sheru ne frequency pakad li!", prompt: LOCKED_PREFIX + "Dark obsidian vault, Sheru's collar projects holographic orange rings around Aarav. Camera: Tight 3D close-up. Framing: 9:16 3D." },
+          { num: 2, time: "00:07 - 00:24", vo: "[Excited] Aarav ne teeno glowing symbols decode kar diye!", prompt: LOCKED_PREFIX + "Heroic low-angle 3D shot aligning 3 floating burnt-orange locks. Camera: 180-arc orbit. Framing: 9:16 3D." },
+          { num: 3, time: "00:24 - 00:45", vo: "[Happy] Hatch khul gaya aur aasman me naya tower signal flash hua! Milte hain 7 PM!", prompt: LOCKED_PREFIX + "Vault hatch opens to starry sky, distant orange beacon tower. Camera: Pull-back. Framing: 9:16 3D." }
         ]
       }
     };
 
-    const savedUrl = localStorage.getItem("jarvis_streamlit_url") || "http://192.168.1.10:8501";
-    document.getElementById("streamlitUrl").value = savedUrl;
+    function val(id) { return (document.getElementById(id)?.value || "").trim(); }
+    function chk(id) { return !!document.getElementById(id)?.checked; }
 
-    function toggleNetworkDrawer() {
-      document.getElementById("networkDrawer").classList.toggle("open");
-    }
-
-    function setUrlPreset(u) {
-      document.getElementById("streamlitUrl").value = u;
-    }
-
-    function connectStreamlit() {
-      const url = document.getElementById("streamlitUrl").value.trim();
-      if (!url) return;
-      localStorage.setItem("jarvis_streamlit_url", url);
-      if (window.JarvisBridge && window.JarvisBridge.openStreamlitUrl) {
-        window.JarvisBridge.openStreamlitUrl(url);
-      } else {
-        window.location.href = url;
+    function bridgeCall(fn, ...args) {
+      if (window.JarvisBridge && typeof window.JarvisBridge[fn] === "function") {
+        return window.JarvisBridge[fn](...args);
       }
+      toast("Native Android bridge not attached (" + fn + ")");
+      return "";
     }
 
-    function switchTab(id, btn) {
+    function toast(msg, err) {
+      const bar = document.getElementById("toastBar");
+      bar.textContent = msg;
+      bar.style.borderColor = err ? "#EF4444" : "#FF6B00";
+      bar.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => bar.style.display = "none", 3600);
+    }
+    function toastResult(r) { if (r) toast(r); refreshState(); }
+
+    function showTab(id, btn) {
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById("tab-" + id).classList.add("active");
-      btn.classList.add("active");
+      document.getElementById("tab-" + id)?.classList.add("active");
+      if (btn) btn.classList.add("active");
     }
 
-    function appendLog(role, text) {
-      const box = document.getElementById("cmdLog");
-      const div = document.createElement("div");
-      div.className = "msg " + (role === "user" ? "msg-user" : "msg-bot");
-      div.textContent = text;
-      box.appendChild(div);
+    function esc(s) {
+      return String(s || "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+    }
+
+    function appendChatMsg(role, text, engine) {
+      const box = document.getElementById("chatFeed");
+      const d = document.createElement("div");
+      d.className = "msg " + (role === "user" ? "user" : "bot");
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+      meta.textContent = (role === "user" ? "YOU" : "JARVIS") + (engine ? " // " + engine : "");
+      const body = document.createElement("div");
+      body.textContent = text;
+      d.appendChild(meta);
+      d.appendChild(body);
+      box.appendChild(d);
       box.scrollTop = box.scrollHeight;
     }
 
-    function speakText(text) {
-      if ("speechSynthesis" in window) {
-        const clean = text.replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
-        const u = new SpeechSynthesisUtterance(clean);
-        u.rate = 1.0;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(u);
-      }
+    function quickAsk(t) {
+      document.getElementById("chatInput").value = t;
+      sendChat();
     }
 
-    function runQuickCmd(cmd) {
-      document.getElementById("cmdInput").value = cmd;
-      sendCmd();
-    }
-
-    function sendCmd() {
-      const inp = document.getElementById("cmdInput");
-      const txt = inp.value.trim();
+    function sendChat() {
+      const txt = val("chatInput");
       if (!txt) return;
-      inp.value = "";
-      appendLog("user", txt);
-      const lower = txt.toLowerCase();
-      let reply = "";
-
-      if (lower.includes("7 pm") || lower.includes("upload")) {
-        reply = "7:00 PM IST Tracker: Ep 5 (Part 1) is SCHEDULED for YouTube Shorts, Instagram Reels & Facebook Reels. Ep 6 (Part 2) is SCRIPTED and ready for scene voiceovers.";
-      } else if (lower.includes("sheru") || lower.includes("aarav") || lower.includes("script") || lower.includes("episode")) {
-        reply = "Loaded Aarav & Sheru Episode 6 (Part 2) with locked 3D character descriptors in the STUDIO tab! Tap '🎬 STUDIO' below to view & copy 9:16 prompts.";
-        document.getElementById("epSelect").value = "ep6";
-        renderStudioEpisode();
-      } else if (lower.includes("brief")) {
-        reply = "Offline Demo Briefing: 2 priority studio tasks (Ep 5 @ 7:00 PM IST, Ep 6 Voiceover), 1 calendar conflict alert on desktop, external writes locked by GUARDIAN.";
-      } else {
-        reply = "Offline Companion parsed command: '" + txt + "'. Connect to your PC Streamlit URL via '🔗 Network / PC' to execute full 10-agent SQLite routing.";
-      }
-      appendLog("bot", reply);
-      document.getElementById("orbStatusPill").textContent = "COMPLETED";
+      document.getElementById("chatInput").value = "";
+      appendChatMsg("user", txt, "input");
+      document.getElementById("brainProgressLine").textContent = "Routing command...";
+      bridgeCall("askBrain", txt, val("brainModeSel"), chk("multiAgentChk"), chk("speakRepliesChk"));
     }
 
-    function startVoiceInput() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        appendLog("bot", "Speech recognition unavailable in this WebView; type your Hindi/Hinglish command above.");
-        return;
+    function toggleVoiceMic() { bridgeCall("toggleListening"); }
+    function stopAllVoice() { bridgeCall("stopVoiceAndGeneration"); toast("Stopped audio & generation"); }
+    function openCameraVision() { bridgeCall("openCameraVision"); }
+    function toggleFloatingOrb(enable) { toast(bridgeCall("setFloatingOrbEnabled", enable)); }
+
+    function readActiveScreenToChat() {
+      const txt = bridgeCall("captureScreenText");
+      if (txt) {
+        appendChatMsg("bot", txt, "ScreenReader");
+        document.getElementById("chatInput").value = "Explain & suggest human Hinglish reply for this screen:\n" + txt.slice(0, 600);
       }
-      const rec = new SR();
-      rec.lang = "en-IN";
-      document.getElementById("orbStatusPill").textContent = "LISTENING...";
-      rec.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        document.getElementById("cmdInput").value = transcript;
-        document.getElementById("orbStatusPill").textContent = "TRANSCRIBED";
+    }
+
+    function startSampleRec() {
+      document.getElementById("sampleStatusText").textContent = "Recording live 16kHz WAV sample... Speak cleanly in Hindi/Hinglish for 15-90s.";
+      bridgeCall("startVoiceSampleRecording");
+    }
+
+    function testSpeech() {
+      bridgeCall("speakTestPhrase", "Haan hello, main bilkul ready hoon. Batao kya kaam hai?");
+    }
+
+    function cloneOnElevenLabs() {
+      saveAllSettings();
+      bridgeCall("cloneVoiceOnElevenLabs");
+    }
+
+    function saveQuickModes() { saveAllSettings(true); }
+
+    function saveAllSettings(quiet) {
+      const cfg = {
+        userName: val("userNameInp") || "Boss",
+        brainMode: val("brainModeSel"),
+        expertMode: val("expertModeSel"),
+        onlineProvider: val("cloudProvSel"),
+        geminiApiKey: document.getElementById("geminiKeyInp").value.trim(),
+        openAiApiKey: document.getElementById("openAiKeyInp").value.trim(),
+        customApiKey: document.getElementById("openAiKeyInp").value.trim(),
+        customBaseUrl: val("customUrlInp"),
+        webSearchEnabled: chk("webSearchChk"),
+        voiceProvider: val("voiceProviderSel"),
+        elevenLabsApiKey: document.getElementById("elApiKeyInp").value.trim(),
+        elevenLabsVoiceId: val("elVoiceIdInp"),
+        xttsEndpointUrl: val("xttsUrlInp"),
+        sttLanguage: val("sttLangSel"),
+        bargeInEnabled: chk("bargeInChk"),
+        biometricLockEnabled: chk("bioLockChk"),
+        autoAttendCalls: chk("autoAttendChk"),
+        whatsAppAutoPilot: chk("waAutoPilotChk"),
+        phishingGuardEnabled: chk("phishingChk"),
+        secretSosPhrase: val("sosPhraseInp") || "red alert jarvis",
+        pcBridgeWsUrl: val("pcWsInp"),
+        streamlitUrl: val("streamlitUrlInp"),
+        dailyRoutineSummary: val("routineInp")
       };
-      rec.onerror = () => {
-        document.getElementById("orbStatusPill").textContent = "OFFLINE READY";
-      };
-      rec.start();
+      const res = bridgeCall("saveConfigJson", JSON.stringify(cfg));
+      if (!quiet && res) toast(res);
+      refreshState();
     }
 
-    function copyText(txt, label) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt);
-      }
-      appendLog("bot", "Copied " + label + " to clipboard.");
+    function addVip() {
+      const name = val("vipNameInp"), phone = val("vipPhoneInp"), rel = val("vipRelSel");
+      if (!name || !phone) return toast("Enter both name and phone", true);
+      const tone = (rel === "friend" || rel === "vip") ? "casual" : "polite";
+      bridgeCall("upsertVipContact", name, phone, rel, tone, true);
+      document.getElementById("vipNameInp").value = "";
+      document.getElementById("vipPhoneInp").value = "";
     }
 
-    function copyLockedCharacters() {
-      copyText(LOCKED_PREFIX, "Locked Aarav & Sheru 3D descriptors");
+    function addMem() {
+      const k = val("memKeyInp"), v = val("memValInp");
+      if (!k || !v) return toast("Enter key & value", true);
+      bridgeCall("addMemoryFact", "personal", k, v);
+      document.getElementById("memKeyInp").value = "";
+      document.getElementById("memValInp").value = "";
     }
 
-    function renderStudioEpisode() {
-      const key = document.getElementById("epSelect").value;
-      const ep = EPISODES_DATA[key];
-      const container = document.getElementById("studioScenesContainer");
-      container.innerHTML = "";
-
-      ep.scenes.forEach((sc) => {
-        const card = document.createElement("div");
-        card.className = "card card-accent";
-        card.innerHTML = `
-          <div class="scene-hdr">
-            <strong style="color:var(--orange-soft); font-size:0.86rem;">SCENE ${sc.num} // ${sc.time}</strong>
-            <span class="pill">${sc.caption}</span>
-          </div>
-          <div style="font-size:0.84rem; margin-bottom:6px;"><strong>🎙️ Voiceover:</strong> ${sc.vo}</div>
-          <div style="font-size:0.75rem; color:var(--muted); margin-bottom:6px;"><strong>SFX:</strong> ${sc.sfx}</div>
-          <div class="prompt-box">${sc.prompt}</div>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn-sec" style="flex:1;" onclick='copyText(${JSON.stringify(sc.prompt)}, "Scene ${sc.num} 9:16 Prompt")'>📋 Copy 9:16 Prompt</button>
-            <button class="btn-sec" style="flex:1;" onclick='speakText(${JSON.stringify(sc.vo)})'>🔊 Speak Cue</button>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+    function runTranslate() {
+      const t = val("trInputTxt");
+      if (!t) return;
+      document.getElementById("trOutTxt").textContent = "Translating...";
+      bridgeCall("translateText", t, val("trSrcSel"), val("trDstSel"), true);
     }
 
-    const DEFAULT_SCHEDULE = [
-      { id: "ep5", num: 5, title: "Sheru Finds the Hidden Signal Tower", part: "Part 1 (Cliffhanger)", status: "Scheduled", time: "19:00 IST" },
-      { id: "ep6", num: 6, title: "Sheru & Aarav Escape the Vault", part: "Part 2 (Payoff)", status: "Scripted", time: "19:00 IST" }
-    ];
-    const STATUS_FLOW = ["Idea", "Scripted", "Voice Ready", "Rendered", "Scheduled", "Published"];
-    let schedule = JSON.parse(localStorage.getItem("jarvis_mobile_schedule") || "null") || DEFAULT_SCHEDULE;
-
-    function cycleEpisodeStatus(idx) {
-      const cur = schedule[idx].status;
-      const next = STATUS_FLOW[(STATUS_FLOW.indexOf(cur) + 1) % STATUS_FLOW.length];
-      schedule[idx].status = next;
-      localStorage.setItem("jarvis_mobile_schedule", JSON.stringify(schedule));
-      renderSchedule();
+    function testPhishing() {
+      const raw = bridgeCall("scanMessagePhishing", "TestSender", val("phishTestInp"));
+      if (!raw) return;
+      const r = JSON.parse(raw);
+      document.getElementById("phishTestRes").innerHTML =
+        `<strong style="color:${r.suspicious ? '#EF4444' : '#22C55E'}">${r.suspicious ? 'HIGH SCAM RISK' : 'LOOKS SAFE'} (${r.riskScore}%)</strong> ` +
+        esc((r.reasons || []).join(" | "));
     }
 
-    function renderSchedule() {
-      const el = document.getElementById("episodeList");
-      el.innerHTML = schedule.map((ep, idx) => `
-        <div class="card" style="margin-bottom:8px; background:#0D0D12;">
-          <div class="scene-hdr">
-            <strong style="font-size:0.86rem;">Ep ${ep.num}: ${ep.title}</strong>
-            <span class="pill">${ep.status}</span>
-          </div>
-          <div style="font-size:0.75rem; color:var(--muted);">${ep.part} • Target: ${ep.time} (YT / IG / FB)</div>
-          <button class="btn-sec" style="margin-top:8px; width:100%;" onclick="cycleEpisodeStatus(${idx})">Advance Status</button>
+    function openPcStreamlit() {
+      const u = val("streamlitUrlInp");
+      if (u) bridgeCall("openStreamlitUrl", u);
+    }
+
+    function renderStudio() {
+      const ep = EPISODES_DATA[val("epSel")] || EPISODES_DATA.ep5;
+      window._activeStudioScenes = ep.scenes;
+      const html = ep.scenes.map((s, idx) => `
+        <div class="list-item">
+          <strong style="color:var(--orange-bright);">Scene ${s.num} (${s.time})</strong>
+          <div style="margin:3px 0;">VO: ${esc(s.vo)}</div>
+          <div class="sub">${esc(s.prompt)}</div>
+          <button class="btn small sec" style="margin-top:5px;" onclick="copyStudioPrompt(${idx})">Copy 9:16 Prompt</button>
         </div>
       `).join("");
+      document.getElementById("studioScenesContainer").innerHTML = html;
     }
 
-    renderStudioEpisode();
-    renderSchedule();
+    function copyStudioPrompt(idx) {
+      const sc = (window._activeStudioScenes || [])[idx];
+      if (!sc) return;
+      navigator.clipboard?.writeText(sc.prompt);
+      toast("Copied 9:16 prompt for Scene " + sc.num);
+    }
+
+    function refreshState() {
+      const raw = bridgeCall("getFullStateJson");
+      if (!raw) return;
+      const st = JSON.parse(raw);
+      const c = st.config || {};
+      const e = st.engines || {};
+      const h = st.health || {};
+      const p = st.permissions || {};
+
+      // Inputs
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v || ""; };
+      const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+      setVal("userNameInp", c.userName);
+      setVal("routineInp", c.dailyRoutineSummary);
+      setVal("brainModeSel", c.brainMode);
+      setVal("expertModeSel", c.expertMode);
+      setVal("cloudProvSel", c.onlineProvider);
+      setVal("geminiKeyInp", c.geminiApiKey);
+      setVal("openAiKeyInp", c.openAiApiKey);
+      setVal("customUrlInp", c.customBaseUrl);
+      setChk("webSearchChk", c.webSearchEnabled);
+      setVal("voiceProviderSel", c.voiceProvider);
+      setVal("sttLangSel", c.sttLanguage);
+      setVal("elApiKeyInp", c.elevenLabsApiKey);
+      setVal("elVoiceIdInp", c.elevenLabsVoiceId);
+      setVal("xttsUrlInp", c.xttsEndpointUrl);
+      setChk("bargeInChk", c.bargeInEnabled);
+      setChk("bioLockChk", c.biometricLockEnabled);
+      setChk("autoAttendChk", c.autoAttendCalls);
+      setChk("waAutoPilotChk", c.whatsAppAutoPilot);
+      setChk("phishingChk", c.phishingGuardEnabled);
+      setVal("sosPhraseInp", c.secretSosPhrase);
+      setVal("pcWsInp", c.pcBridgeWsUrl);
+      setVal("streamlitUrlInp", c.streamlitUrl);
+
+      // Badges & HUD
+      const net = document.getElementById("netBadge");
+      net.textContent = e.isOnline ? "ONLINE" : "OFFLINE";
+      net.className = "pill " + (e.isOnline ? "ok" : "");
+
+      const llm = document.getElementById("llmBadge");
+      llm.textContent = e.llmLoaded ? "GGUF READY" : (e.hasBundledGguf ? "GGUF BUNDLED" : "GGUF NONE");
+      llm.className = "pill " + (e.llmLoaded ? "ok" : "");
+
+      document.getElementById("statusSubline").textContent =
+        `Hello ${c.userName || "Boss"} | STT: ${e.hasBundledVosk ? "Vosk Hi/En" : "Mic"} | TTS: ${e.hasBundledSherpa ? "Piper" : "Sys"}`;
+      document.getElementById("telemetryPill").textContent =
+        `BAT ${h.batteryPct}%${h.isCharging ? "+" : ""} | RAM ${h.ramAvailMb}MB | ${h.storageFreeGb}GB`;
+      document.getElementById("hudBattery").textContent = (h.batteryPct || "--") + "%";
+      document.getElementById("hudRamSub").textContent = `${h.ramAvailMb} MB Free RAM`;
+      document.getElementById("hudSpeed").textContent = (h.speedKmh || 0).toFixed(1);
+      if (h.latestCallSummary) document.getElementById("hudCallBanner").textContent = h.latestCallSummary;
+
+      document.getElementById("topOrbBtn").className = "core-orb-btn" + (e.isListening ? " listening" : "");
+      document.getElementById("bioStatusText").textContent =
+        `Voiceprint Enrolled: ${e.biometricsEnrolled ? "YES (Owner Locked)" : "NO"} | WAV Sample: ${e.voiceSampleSaved ? "Saved" : "Not Recorded"}`;
+
+      // Permissions colors
+      const mark = (id, ok, lbl) => {
+        const b = document.getElementById(id);
+        if (b) { b.textContent = (ok ? "✓ " : "○ ") + lbl; b.style.borderColor = ok ? "#22C55E" : "#272734"; }
+      };
+      mark("perm-overlay", p.overlay, "Floating Overlay");
+      mark("perm-acc", p.accessibility, "Screen Reader");
+      mark("perm-notif", p.notificationListener, "Notif Auto-Pilot");
+      mark("perm-admin", p.deviceAdmin, "Intruder Guard");
+      mark("perm-write", p.writeSettings, "Write Brightness");
+
+      // Lists
+      const feed = document.getElementById("chatFeed");
+      if (feed.children.length === 0 && (st.chats || []).length > 0) {
+        st.chats.forEach(m => appendChatMsg(m.role, m.content, m.engine));
+      } else if (feed.children.length === 0) {
+        appendChatMsg("bot", "Haan hello! Sab local models aur vault ready hain. Mic dabao ya neeche type karo.", "Ready");
+      }
+
+      document.getElementById("memList").innerHTML = (st.memories || []).map(m =>
+        `<div class="list-item row"><div><strong>${esc(m.key)}:</strong> ${esc(m.value)} <span class="sub">[${esc(m.category)}]</span></div><button class="btn small danger" onclick="bridgeCall('deleteMemoryFact',${m.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No saved vault facts yet.</div>';
+
+      document.getElementById("vipList").innerHTML = (st.vips || []).map(v =>
+        `<div class="list-item row"><div><strong>${esc(v.name)}</strong> (${esc(v.phone)}) <span class="pill">${esc(v.relationship)}:${esc(v.tone)}</span></div><button class="btn small danger" onclick="bridgeCall('deleteVipContact',${v.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No VIP contacts added yet.</div>';
+
+      document.getElementById("macrosList").innerHTML = (st.macros || []).map(mc =>
+        `<div class="list-item row"><div><strong>"${esc(mc.trigger)}"</strong><div class="sub">${esc(mc.description)}</div></div><div class="row"><button class="btn small ok" onclick="toastResult(bridgeCall('runMacroById',${mc.id}))">▶</button><button class="btn small danger" onclick="bridgeCall('deleteMacro',${mc.id})">✕</button></div></div>`
+      ).join("");
+
+      document.getElementById("docsList").innerHTML = (st.documents || []).map(d =>
+        `<div class="list-item row"><div><strong>${esc(d.title)}</strong> (${d.chunks} chunks)<div class="sub">${esc(d.summary)}</div></div><button class="btn small danger" onclick="bridgeCall('deleteDocument',${d.id})">✕</button></div>`
+      ).join("") || '<div class="sub">No documents indexed yet.</div>';
+
+      document.getElementById("callLogsList").innerHTML = (st.callLogs || []).map(c =>
+        `<div class="list-item"><strong>${esc(c.caller)}</strong> <span class="pill ${c.urgent ? 'danger':''}">${esc(c.action)}</span><div class="sub">${esc(c.summary)}</div></div>`
+      ).join("") || '<div class="sub">No calls screened yet.</div>';
+
+      document.getElementById("secLogsList").innerHTML = (st.securityLogs || []).map(s =>
+        `<div class="list-item"><span class="pill ${s.severity === 'critical' ? 'danger' : ''}">${esc(s.type)}</span> ${esc(s.detail)}</div>`
+      ).join("") || '<div class="sub">Security guard clean — no alerts logged.</div>';
+    }
+
+    window.onJarvisNativeEvent = function(event, payloadStr) {
+      let data = {};
+      try { data = JSON.parse(payloadStr || "{}"); } catch (_) {}
+      if (event === "orb_level") {
+        document.getElementById("orbMeterFill").style.width = (data.level || 0) + "%";
+      } else if (event === "stt_partial") {
+        document.getElementById("sttLiveBanner").textContent = "Listening: " + (data.text || "");
+      } else if (event === "stt_final") {
+        document.getElementById("sttLiveBanner").textContent = "";
+        appendChatMsg("user", data.text || "", "VoskMic");
+      } else if (event === "brain_progress") {
+        document.getElementById("brainProgressLine").textContent = data.status || "";
+      } else if (event === "chat_reply") {
+        document.getElementById("brainProgressLine").textContent = "";
+        appendChatMsg("bot", data.text || "", data.engine || "Brain");
+      } else if (event === "sample_record_progress") {
+        document.getElementById("sampleMeterFill").style.width = (data.level || 0) + "%";
+        document.getElementById("sampleStatusText").textContent = `Recording sample: ${data.seconds || 0}s / 120s`;
+      } else if (event === "translation_result") {
+        document.getElementById("trOutTxt").textContent = data.text || "";
+      } else if (event === "vision_captured") {
+        showTab("core", document.querySelector(".nav-btn"));
+        appendChatMsg("bot", `Camera Labels: ${data.labels}\nOCR Text:\n${data.ocr}`, "CameraVision");
+        document.getElementById("chatInput").value = "Analyze what my camera just scanned";
+      } else if (event === "hud_speed") {
+        document.getElementById("hudSpeed").textContent = Number(data.speedKmh || 0).toFixed(1);
+      } else if (event === "toast") {
+        toast(data.message || "", !!data.error);
+      } else if (event === "switch_tab") {
+        showTab(data.tab || "core");
+      } else if (event === "sos_triggered") {
+        toast("SECRET SOS EXECUTED: " + (data.detail || ""), true);
+        refreshState();
+      } else if (event === "state_refresh" || event === "listening_state" || event === "call_event") {
+        refreshState();
+      }
+    };
+
+    function tickClock() {
+      const d = new Date();
+      document.getElementById("hudClock").textContent =
+        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    setInterval(tickClock, 1000);
+    setInterval(refreshState, 12000);
+    tickClock();
+    renderStudio();
+    setTimeout(refreshState, 250);
   </script>
 </body>
 </html>

@@ -134,18 +134,20 @@ Inside **07 // Content & Animation Studio**:
 
 ---
 
-## 08 / Android WebView APK (`android_app/`) & GitHub Mobile Download Guide
+## 08 / Heavyweight All-in-One Master Android AI OS (`android_app/`) & Download Guide
 
-- **`android_app/`**: Standalone Gradle/Kotlin Android WebView project (`INTERNET` + `RECORD_AUDIO` permissions) bundling a black-and-orange offline mobile companion ([`assets/index.html`](android_app/app/src/main/assets/index.html)) with:
-  - Built-in **07 // Content & Animation Studio — Aarav & Sheru Series** prompt & Hinglish voiceover viewer (Ep 5 & Ep 6).
-  - **7:00 PM IST Schedule Tracker** and offline Jarvis Orb command core.
-  - Quick **🔗 Network / PC** toggle to switch cleanly into your local Streamlit URL when on the same Wi-Fi network or connected via `adb reverse tcp:8501 tcp:8501`.
+- **`android_app/`**: Full Kotlin + native AI Android APK (`android:largeHeap="true"`, uncompressed `noCompress` model loading) that bundles real offline AI engines inside `.github/workflows/build-apk.yml` right before `./gradlew assembleDebug`:
+  - **Offline LLM Brain**: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` via `llamacpp-kotlin` (`LlamaHelper`), plus custom `.gguf` import & Cloud Super-Brain (Gemini / OpenAI / Custom API + live web search).
+  - **Same My Voice & Biometrics**: 1–2 min Hindi/Hinglish WAV sample recorder, ElevenLabs Instant Voice Cloning & XTTS-v2 streaming + natural barge-in, **Vosk Hindi (`hi`) & Indian English (`en-in`)** offline STT, **Sherpa-ONNX + Piper Neural (`hi_IN-rohan-medium` / `en_US-amy-low`)** offline TTS, and **Sherpa-ONNX `3DSpeaker`** speaker verification lock.
+  - **Vault & Document Brain**: Persistent SQLite Knowledge Vault, encrypted `EncryptedSharedPreferences`, PDF/TXT/Image-OCR (`PdfBox` + ML Kit), and 1-tap AES-256-GCM encrypted backup export/restore (`.jarvisbak`).
+  - **Phone Automation, Vision & Security Guard**: CallScreening/InCallService Auto-Attend, WhatsApp/SMS Notification Auto-Pilot, Accessibility Screen Reader, No-Code Voice Macros, CameraX + ML Kit Vision Scanner, Draggable Floating Jarvis Orb Overlay, Hands-Free Iron Man Driving HUD, Phishing Link Guard, Intruder Device Admin Log, Secret Voice SOS (GPS SMS + offline audio), Termux `RUN_COMMAND` bridge, and optional LAN PC Sync Bridge (`python -m jarvis.mobile_bridge --host 0.0.0.0`).
 - **`app.py` Mobile CSS**: Uses **Inter** typography and responsive `@media (max-width: 768px)` / `@media (max-width: 480px)` rules while keeping Streamlit bound to `127.0.0.1` ([.streamlit/config.toml](.streamlit/config.toml)).
 
-### Build & Download `app-debug.apk` on GitHub Mobile (No PC / Android Studio Needed)
+### Build & Download Heavyweight `app-debug.apk` on GitHub Mobile (No PC / Android Studio Needed)
 1. Open the **`mlaxmi985-prog/Jarvis-09`** repository in the **GitHub mobile app** (or mobile browser).
 2. Tap the **Actions** tab at the top/menu.
 3. Select **Build JARVIS Android APK** (`.github/workflows/build-apk.yml`).
 4. Tap **Run workflow** -> select branch **`main`** -> tap **Run workflow** (it also runs automatically on every `git push`).
-5. Wait ~2–3 minutes for the green checkmark, tap the completed workflow run, scroll down to **Artifacts**, and tap **`jarvis-app-debug-apk`** to download the `.zip` containing **`app-debug.apk`**.
+5. Wait for the green checkmark (downloads & bundles ~760 MB of offline AI models cleanly during CI), scroll down to **Artifacts**, and tap **`jarvis-app-debug-apk`** to download the `.zip` containing **`app-debug.apk`**.
 6. Extract the `.zip` in your phone's Files app and tap **`app-debug.apk`** to install (enable *Install unknown apps* if prompted).
+
