@@ -317,7 +317,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                 onSpeak = { msg -> speakHuman(msg) },
                 onOpenHud = { emitUi("switch_tab", JSONObject().put("tab", "hud").toString()) },
                 onVoiceCommand = { subCmd ->
-                    scope.launch { handleCommandOrChat(subCmd, speakReply = true, fromVoice = true, samples = audioSamples) }
+                    scope.launch { handleCommandOrChat(subCmd, speakReply = true, fromVoice = true, samples = samples) }
                 }
             )
             val reply = "जी बॉस, मैक्रो '${matchingMacro.triggerPhrase}' चला दिया है: ${actionResults.joinToString("; ")}"
