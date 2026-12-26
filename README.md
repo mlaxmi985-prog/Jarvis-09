@@ -146,12 +146,12 @@ Inside **07 // Content & Animation Studio**:
 - **`app.py` Mobile CSS**: Uses **Inter** typography and responsive `@media (max-width: 768px)` / `@media (max-width: 480px)` rules while keeping Streamlit bound to `127.0.0.1` ([.streamlit/config.toml](.streamlit/config.toml)).
 
 ### Build & Download Heavyweight `app-debug.apk` on GitHub Mobile (No PC / Android Studio Needed)
-1. Open the **`mlaxmi985-prog/Jarvis-09`** repository in the **GitHub mobile app** (or mobile browser).
-2. Tap the **Actions** tab at the top/menu.
-3. Select **Build JARVIS Android APK** (`.github/workflows/build-apk.yml`).
-4. Tap **Run workflow** -> select branch **`main`** -> tap **Run workflow** (it also runs automatically on every `git push`).
-5. Wait for the green checkmark (runs Python `pytest`, Rust `cargo test` & multi-ABI NDK cross-compile, downloads offline AI models, compiles C++ NDK + Kotlin + Media3, runs Gradle tests, and builds the APK), scroll down to **Artifacts**, and tap **`jarvis-app-debug-apk`** to download the `.zip` containing **`app-debug.apk`**.
-6. Extract the `.zip` in your phone's Files app and tap **`app-debug.apk`** to install (enable *Install unknown apps* if prompted).
+1. **Direct 1-Tap APK Download (Recommended)**: Open **`mlaxmi985-prog/Jarvis-09`** on GitHub -> tap **Releases** -> download **`app-debug.apk`** directly (no `.zip` extraction needed; also checked by the in-app **GitHub OTA Auto-Updater**).
+2. **Or Trigger a Fresh Build**:
+   - Open the **Actions** tab -> select **Build JARVIS Android APK** (`.github/workflows/build-apk.yml`).
+   - Tap **Run workflow** -> select **`main`** -> tap **Run workflow** (also runs automatically on every `git push`).
+   - Once green, either download **`app-debug.apk`** from **Releases** (`v2.0.0-omega-ultimate`) or download **`jarvis-app-debug-apk`** from **Artifacts**.
+3. Tap **`app-debug.apk`** on Android to install (enable *Install unknown apps* if prompted).
 
 ---
 
