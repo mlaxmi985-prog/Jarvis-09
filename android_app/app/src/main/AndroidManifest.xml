@@ -28,7 +28,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    <!-- Floating Orb Overlay, Foreground Services, Notifications, Alarms & Termux Bridge -->
+    <!-- Floating Orb Daemon, Foreground Services, Notifications, Alarms & Termux Bridge -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
@@ -41,6 +41,7 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
+    <uses-feature android:glEsVersion="0x00030000" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -66,15 +67,19 @@
         android:theme="@style/Theme.JarvisDark"
         android:usesCleartextTraffic="true">
 
+        <!-- Default Home Screen Launcher OS + Main App Entry -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -84,14 +89,14 @@
             android:exported="false"
             android:theme="@style/Theme.JarvisDark" />
 
-        <!-- Floating Draggable Jarvis Core Orb Service -->
+        <!-- Persistent START_STICKY Floating Voice Orb OS Daemon -->
         <service
-            android:name=".automation.FloatingOrbService"
+            android:name=".automation.JarvisOSDaemon"
             android:exported="false"
             android:foregroundServiceType="microphone|specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Draggable Jarvis Floating Orb overlay and voice command trigger" />
+                android:value="Persistent Jarvis OS Daemon Floating Voice Orb overlay" />
         </service>
 
         <!-- Human-Style Call Screening Service -->
@@ -131,11 +136,11 @@
             </intent-filter>
         </service>
 
-        <!-- Screen Reader & Accessibility Automation -->
+        <!-- System-Wide Accessibility Engine (Home, Back, Recents, Lock Screen, Auto-Click) -->
         <service
-            android:name=".automation.JarvisAccessibilityService"
+            android:name=".automation.JarvisAccessibilityEngine"
             android:exported="true"
-            android:label="JARVIS Screen &amp; Control"
+            android:label="JARVIS OS Accessibility Engine"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

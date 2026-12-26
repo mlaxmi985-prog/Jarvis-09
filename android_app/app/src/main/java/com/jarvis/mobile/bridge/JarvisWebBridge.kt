@@ -2,17 +2,19 @@ package com.jarvis.mobile.bridge
 
 import android.webkit.JavascriptInterface
 import com.jarvis.mobile.MainActivity
+import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.MacroEngine
 import com.jarvis.mobile.automation.PhishingGuard
 import com.jarvis.mobile.core.JarvisRuntime
 import com.jarvis.mobile.model.BrainMode
+import com.jarvis.mobile.nativecore.JarvisNativeEngine
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Typed JSON bridge exposed as window.JarvisBridge inside the dark-mode AI OS WebView UI.
+ * Typed JSON bridge exposed as window.JarvisBridge inside the embedded AI OS Suite WebView.
  */
 class JarvisWebBridge(
     private val activity: MainActivity,
@@ -33,6 +35,7 @@ class JarvisWebBridge(
     fun getFullStateJson(): String {
         val cfg = runtime.db.getConfig()
         val health = runtime.deviceController.getDeviceHealth()
+        val nativeTel = JarvisNativeEngine.readTelemetry()
         val perms = activity.collectPermissionStatesJson()
 
         val root = JSONObject()
@@ -41,6 +44,7 @@ class JarvisWebBridge(
             put("brainMode", cfg.brainMode)
             put("expertMode", cfg.expertMode)
             put("onlineProvider", cfg.onlineProvider)
+            put("fastApiServerUrl", cfg.fastApiServerUrl)
             put("geminiApiKey", cfg.geminiApiKey)
             put("geminiModel", cfg.geminiModel)
             put("openAiApiKey", cfg.openAiApiKey)
@@ -54,6 +58,7 @@ class JarvisWebBridge(
             put("elevenLabsVoiceId", cfg.elevenLabsVoiceId)
             put("xttsEndpointUrl", cfg.xttsEndpointUrl)
             put("sttLanguage", cfg.sttLanguage)
+            put("continuousHandsFree", cfg.continuousHandsFree)
             put("bargeInEnabled", cfg.bargeInEnabled)
             put("biometricLockEnabled", cfg.biometricLockEnabled)
             put("biometricThreshold", cfg.biometricThreshold.toDouble())
@@ -75,20 +80,24 @@ class JarvisWebBridge(
             put("llmLoaded", runtime.localLlm.isModelLoaded)
             put("llmLoading", runtime.localLlm.isModelLoading)
             put("llmModelName", runtime.localLlm.loadedModelName)
-            put("hasBundledVosk", runtime.offlineVoice.hasBundledVoskModels())
+            put("hasBundledSherpaStt", runtime.offlineVoice.hasBundledSherpaStt())
+            put("sherpaSttReady", runtime.offlineVoice.isSherpaSttReadyInRam())
+            put("activeSttMode", runtime.offlineVoice.activeSttMode)
             put("hasBundledSherpa", runtime.offlineVoice.hasBundledSherpaTts())
             put("isListening", runtime.offlineVoice.isListening)
             put("isSpeaking", runtime.offlineVoice.isSpeaking || runtime.cloudVoice.isSpeaking)
             put("biometricsEnrolled", runtime.biometrics.isOwnerEnrolled())
             put("voiceSampleSaved", runtime.db.getVoiceSamplePath()?.let { File(it).exists() } ?: false)
             put("pcBridgeConnected", runtime.pcBridge.isConnected)
+            put("nativeCppActive", nativeTel.nativeLoaded)
         })
 
         root.put("health", JSONObject().apply {
             put("batteryPct", health.batteryPct)
             put("isCharging", health.isCharging)
-            put("ramAvailMb", health.ramAvailMb)
-            put("ramTotalMb", health.ramTotalMb)
+            put("cpuPct", nativeTel.cpuPct)
+            put("ramAvailMb", if (nativeTel.ramAvailMb > 0) nativeTel.ramAvailMb else health.ramAvailMb)
+            put("ramTotalMb", if (nativeTel.ramTotalMb > 0) nativeTel.ramTotalMb else health.ramTotalMb)
             put("storageFreeGb", health.storageFreeGb)
             put("speedKmh", runtime.latestSpeedKmh.toDouble())
             put("latestOcr", runtime.latestVisionOcr)
@@ -199,6 +208,7 @@ class JarvisWebBridge(
                 brainMode = o.optString("brainMode", prev.brainMode),
                 expertMode = o.optString("expertMode", prev.expertMode),
                 onlineProvider = o.optString("onlineProvider", prev.onlineProvider),
+                fastApiServerUrl = o.optString("fastApiServerUrl", prev.fastApiServerUrl),
                 geminiApiKey = o.optString("geminiApiKey", prev.geminiApiKey),
                 geminiModel = o.optString("geminiModel", prev.geminiModel),
                 openAiApiKey = o.optString("openAiApiKey", prev.openAiApiKey),
@@ -212,6 +222,7 @@ class JarvisWebBridge(
                 elevenLabsVoiceId = o.optString("elevenLabsVoiceId", prev.elevenLabsVoiceId),
                 xttsEndpointUrl = o.optString("xttsEndpointUrl", prev.xttsEndpointUrl),
                 sttLanguage = o.optString("sttLanguage", prev.sttLanguage),
+                continuousHandsFree = o.optBoolean("continuousHandsFree", prev.continuousHandsFree),
                 bargeInEnabled = o.optBoolean("bargeInEnabled", prev.bargeInEnabled),
                 biometricLockEnabled = o.optBoolean("biometricLockEnabled", prev.biometricLockEnabled),
                 biometricThreshold = o.optDouble("biometricThreshold", prev.biometricThreshold.toDouble()).toFloat(),
@@ -225,8 +236,17 @@ class JarvisWebBridge(
                 dailyRoutineSummary = o.optString("dailyRoutineSummary", prev.dailyRoutineSummary)
             )
             runtime.db.saveConfig(updated)
+            activity.runOnUiThread { activity.syncNativeContinuousSwitch() }
             "Saved settings cleanly"
         }.getOrElse { "Settings error: ${it.message}" }
+    }
+
+    @JavascriptInterface
+    fun setContinuousHandsFree(enable: Boolean) {
+        val prev = runtime.db.getConfig()
+        runtime.db.saveConfig(prev.copy(continuousHandsFree = enable))
+        activity.runOnUiThread { activity.syncNativeContinuousSwitch() }
+        runtime.emitUi("state_refresh", "{}")
     }
 
     @JavascriptInterface
@@ -411,8 +431,8 @@ class JarvisWebBridge(
 
     @JavascriptInterface
     fun captureScreenText(): String {
-        val svc = com.jarvis.mobile.automation.JarvisAccessibilityService.currentInstance()
-            ?: return "Accessibility Screen Reader is not enabled yet. Enable it under Permissions."
+        val svc = JarvisAccessibilityEngine.currentInstance()
+            ?: return "Accessibility Screen Reader is not enabled yet. Enable it under SETUP."
         return svc.captureCurrentScreenText().ifBlank { "No readable text found on foreground window." }
     }
 
@@ -462,7 +482,7 @@ class JarvisWebBridge(
 
     @JavascriptInterface
     fun setFloatingOrbEnabled(enable: Boolean): String {
-        return activity.setFloatingOrbService(enable)
+        return activity.setOsDaemonOrb(enable)
     }
 
     @JavascriptInterface

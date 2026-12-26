@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.jarvis.mobile"
     compileSdk = 36
+    ndkVersion = "26.1.10909125"
 
     defaultConfig {
         applicationId = "com.jarvis.mobile"
@@ -15,6 +16,20 @@ android {
         versionName = "2.0.0-ai-os"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {
@@ -36,8 +51,7 @@ android {
         jniLibs {
             pickFirsts += listOf(
                 "**/libc++_shared.so",
-                "**/libonnxruntime.so",
-                "**/libvosk.so"
+                "**/libonnxruntime.so"
             )
         }
         resources {
@@ -72,6 +86,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
@@ -81,11 +96,7 @@ dependencies {
     // On-device GGUF LLM (llama.cpp JNI + Kotlin)
     implementation("io.github.ljcamargo:llamacpp-kotlin:0.5.3")
 
-    // Offline Speech-to-Text (Vosk Hindi + Indian English)
-    implementation("com.alphacephei:vosk-android:0.3.75")
-    implementation("net.java.dev.jna:jna:5.18.1@aar")
-
-    // Offline Neural TTS + Speaker Identification (Sherpa-ONNX AAR in app/libs/ + Piper phonemizer)
+    // Offline Neural STT + TTS + VAD + Speaker Identification (Sherpa-ONNX AAR in app/libs/ + Piper phonemizer)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
 

@@ -275,10 +275,10 @@
         <option value="xtts">Online / LAN Coqui XTTS-v2 Stream</option>
         <option value="system_tts">Android System TTS</option>
       </select>
-      <label>Offline STT Language (Vosk Bundled)</label>
+      <label>Offline STT Language (Sherpa-ONNX Whisper + Fallback)</label>
       <select id="sttLangSel">
-        <option value="hi">Hindi + Hinglish (vosk-model-small-hi)</option>
-        <option value="en-in">Indian English (vosk-model-small-en-in)</option>
+        <option value="hi">Hindi + Hinglish (Whisper Tiny + Native Fallback)</option>
+        <option value="en-in">Indian English (Whisper Tiny + Native Fallback)</option>
       </select>
       <label>ElevenLabs API Key</label>
       <input id="elApiKeyInp" type="password" placeholder="sk_..." />
@@ -290,6 +290,7 @@
       <label>XTTS-v2 Server URL (Optional)</label>
       <input id="xttsUrlInp" placeholder="http://192.168.1.50:8020/tts_to_audio/" />
       <div class="switch-line"><span>Natural Barge-In (Interrupt TTS on speech)</span><input type="checkbox" id="bargeInChk" /></div>
+      <div class="switch-line"><span>Continuous Hands-Free Wake Loop</span><input type="checkbox" id="continuousHfChk" /></div>
       <div class="switch-line"><span>Require Voice Biometric Lock for SMS/Termux/SOS</span><input type="checkbox" id="bioLockChk" /></div>
       <button class="btn" style="width:100%; margin-top:10px;" onclick="saveAllSettings()">💾 Save Voice Settings</button>
     </div>
@@ -408,7 +409,10 @@
         <option value="gemini">Google Gemini API</option>
         <option value="openai">OpenAI ChatGPT API</option>
         <option value="custom">Custom OpenAI Endpoint</option>
+        <option value="fastapi">Python FastAPI Cloud Brain (Local/LAN)</option>
       </select>
+      <label>Python FastAPI Cloud Brain URL</label>
+      <input id="fastApiUrlInp" placeholder="http://127.0.0.1:8000" />
       <label>Gemini API Key</label>
       <input id="geminiKeyInp" type="password" placeholder="AIza..." />
       <label>OpenAI / Custom API Key</label>
@@ -477,6 +481,7 @@
       <h3>Guided Android Permissions & Services</h3>
       <button class="btn" style="width:100%; margin-bottom:8px;" onclick="bridgeCall('requestPermissionAction','core_all')">⚡ Grant Core Permissions (Mic, Cam, GPS, Phone, SMS)</button>
       <div class="grid2">
+        <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','home_launcher')" id="perm-home">Set Default Home</button>
         <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','overlay')" id="perm-overlay">Floating Overlay</button>
         <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','accessibility')" id="perm-acc">Screen Reader</button>
         <button class="btn sec small" onclick="bridgeCall('requestPermissionAction','notification_listener')" id="perm-notif">Notif Auto-Pilot</button>
@@ -622,6 +627,7 @@
         brainMode: val("brainModeSel"),
         expertMode: val("expertModeSel"),
         onlineProvider: val("cloudProvSel"),
+        fastApiServerUrl: val("fastApiUrlInp"),
         geminiApiKey: document.getElementById("geminiKeyInp").value.trim(),
         openAiApiKey: document.getElementById("openAiKeyInp").value.trim(),
         customApiKey: document.getElementById("openAiKeyInp").value.trim(),
@@ -632,6 +638,7 @@
         elevenLabsVoiceId: val("elVoiceIdInp"),
         xttsEndpointUrl: val("xttsUrlInp"),
         sttLanguage: val("sttLangSel"),
+        continuousHandsFree: chk("continuousHfChk"),
         bargeInEnabled: chk("bargeInChk"),
         biometricLockEnabled: chk("bioLockChk"),
         autoAttendCalls: chk("autoAttendChk"),
@@ -723,6 +730,7 @@
       setVal("brainModeSel", c.brainMode);
       setVal("expertModeSel", c.expertMode);
       setVal("cloudProvSel", c.onlineProvider);
+      setVal("fastApiUrlInp", c.fastApiServerUrl);
       setVal("geminiKeyInp", c.geminiApiKey);
       setVal("openAiKeyInp", c.openAiApiKey);
       setVal("customUrlInp", c.customBaseUrl);
@@ -732,6 +740,7 @@
       setVal("elApiKeyInp", c.elevenLabsApiKey);
       setVal("elVoiceIdInp", c.elevenLabsVoiceId);
       setVal("xttsUrlInp", c.xttsEndpointUrl);
+      setChk("continuousHfChk", c.continuousHandsFree);
       setChk("bargeInChk", c.bargeInEnabled);
       setChk("bioLockChk", c.biometricLockEnabled);
       setChk("autoAttendChk", c.autoAttendCalls);
@@ -750,10 +759,11 @@
       llm.textContent = e.llmLoaded ? "GGUF READY" : (e.hasBundledGguf ? "GGUF BUNDLED" : "GGUF NONE");
       llm.className = "pill " + (e.llmLoaded ? "ok" : "");
 
+      const sttLabel = e.sherpaSttReady ? "Whisper+Native" : (e.hasBundledSherpaStt ? "Whisper Assets" : (e.activeSttMode || "Native Mic"));
       document.getElementById("statusSubline").textContent =
-        `Hello ${c.userName || "Boss"} | STT: ${e.hasBundledVosk ? "Vosk Hi/En" : "Mic"} | TTS: ${e.hasBundledSherpa ? "Piper" : "Sys"}`;
+        `Hello ${c.userName || "Boss"} | STT: ${sttLabel} | TTS: ${e.hasBundledSherpa ? "Piper" : "Sys"} | ${e.nativeCppActive ? "C++ NDK" : "JVM"}`;
       document.getElementById("telemetryPill").textContent =
-        `BAT ${h.batteryPct}%${h.isCharging ? "+" : ""} | RAM ${h.ramAvailMb}MB | ${h.storageFreeGb}GB`;
+        `CPU ${h.cpuPct || 0}% | BAT ${h.batteryPct}%${h.isCharging ? "+" : ""} | RAM ${h.ramAvailMb}MB`;
       document.getElementById("hudBattery").textContent = (h.batteryPct || "--") + "%";
       document.getElementById("hudRamSub").textContent = `${h.ramAvailMb} MB Free RAM`;
       document.getElementById("hudSpeed").textContent = (h.speedKmh || 0).toFixed(1);
@@ -816,7 +826,7 @@
         document.getElementById("sttLiveBanner").textContent = "Listening: " + (data.text || "");
       } else if (event === "stt_final") {
         document.getElementById("sttLiveBanner").textContent = "";
-        appendChatMsg("user", data.text || "", "VoskMic");
+        appendChatMsg("user", data.text || "", "VoiceMic");
       } else if (event === "brain_progress") {
         document.getElementById("brainProgressLine").textContent = data.status || "";
       } else if (event === "chat_reply") {

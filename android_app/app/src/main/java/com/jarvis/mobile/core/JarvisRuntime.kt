@@ -6,9 +6,10 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.jarvis.mobile.JarvisApplication
 import com.jarvis.mobile.MainActivity
+import com.jarvis.mobile.automation.DeviceAutomationEngine
 import com.jarvis.mobile.automation.DeviceController
+import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.MacroEngine
-import com.jarvis.mobile.automation.PhishingGuard
 import com.jarvis.mobile.automation.SosManager
 import com.jarvis.mobile.bridge.PcSyncBridge
 import com.jarvis.mobile.data.BackupManager
@@ -25,14 +26,14 @@ import com.jarvis.mobile.voice.VoiceBiometricsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Central coordinator binding Brain, Voice, Biometrics, Docs, Device Automation,
- * Call/SMS/Notification Auto-Pilot, Security Guard, SOS, Translator, and PC Bridge.
+ * Central coordinator binding Brain, Dual Voice (Sherpa-ONNX + Native fallback), Continuous Hands-Free loop,
+ * Biometrics, Docs, Hinglish DeviceAutomationEngine, Call/SMS Auto-Pilot, SOS, Translator, and PC Bridge.
  */
 class JarvisRuntime private constructor(private val appContext: Context) {
 
@@ -62,6 +63,12 @@ class JarvisRuntime private constructor(private val appContext: Context) {
     var activeCallTakeoverSummary: String = ""
 
     @Volatile
+    var manualVoiceStopRequested: Boolean = false
+
+    @Volatile
+    var overlayStatusCallback: ((status: String) -> Unit)? = null
+
+    @Volatile
     var uiEventListener: ((event: String, jsonPayload: String) -> Unit)? = null
 
     val pcBridge: PcSyncBridge = PcSyncBridge(appContext) { kind, payload ->
@@ -71,18 +78,24 @@ class JarvisRuntime private constructor(private val appContext: Context) {
         }
     }
 
+    fun prewarmVoiceEngines() {
+        offlineVoice.prewarmAsync(db.getConfig().sttLanguage)
+    }
+
     fun emitUi(event: String, jsonPayload: String) {
         uiEventListener?.invoke(event, jsonPayload)
     }
 
     fun stopAllVoiceOutput() {
+        manualVoiceStopRequested = true
         offlineVoice.stopSpeakingImmediate()
         cloudVoice.stopSpeakingImmediate()
         localLlm.stopGeneration()
         emitUi("speaking_state", JSONObject().put("speaking", false).toString())
+        overlayStatusCallback?.invoke("Stopped")
     }
 
-    fun speakHuman(text: String) {
+    fun speakHuman(text: String, allowContinuousResume: Boolean = true) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val cfg = db.getConfig()
@@ -95,7 +108,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                     val cRes = cloudVoice.speakCloned(cfg, clean, sampleFile)
                     if (cRes.isSuccess) cRes else offlineVoice.speakOffline(clean, cfg.sttLanguage)
                 }
-                else -> offlineVoice.speakOffline(clean, "auto")
+                else -> offlineVoice.speakOffline(clean, cfg.sttLanguage)
             }
             emitUi(
                 "speaking_state",
@@ -104,24 +117,40 @@ class JarvisRuntime private constructor(private val appContext: Context) {
                     .put("engine", result.getOrElse { it.message ?: "tts_error" })
                     .toString()
             )
+            // Resume hands-free listening cleanly after speaking finishes when Continuous Mode is ON
+            if (allowContinuousResume && cfg.continuousHandsFree && !manualVoiceStopRequested && !offlineVoice.isListening) {
+                delay(450L)
+                if (db.getConfig().continuousHandsFree && !manualVoiceStopRequested && !offlineVoice.isListening) {
+                    startVoiceListening()
+                }
+            }
         }
     }
 
     fun startVoiceListening() {
+        manualVoiceStopRequested = false
         val cfg = db.getConfig()
+        overlayStatusCallback?.invoke("Listening...")
         offlineVoice.startListening(
             languageCode = cfg.sttLanguage,
+            continuousMode = cfg.continuousHandsFree,
             bargeInStopCallback = {
                 if (cfg.bargeInEnabled) {
                     stopAllVoiceOutput()
                     emitUi("barge_in", JSONObject().put("status", "interrupted").toString())
                 }
             },
+            onEngineSelected = { engineName ->
+                emitUi("stt_engine", JSONObject().put("engine", engineName).toString())
+            },
             onPartial = { partial ->
                 emitUi("stt_partial", JSONObject().put("text", partial).toString())
+                overlayStatusCallback?.invoke(partial)
             },
             onFinal = { text, audioFloats ->
                 emitUi("stt_final", JSONObject().put("text", text).toString())
+                emitUi("listening_state", JSONObject().put("listening", offlineVoice.isListening).toString())
+                overlayStatusCallback?.invoke("Heard: $text")
                 scope.launch {
                     handleVoiceUtterance(text, audioFloats)
                 }
@@ -131,14 +160,18 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             },
             onError = { msg ->
                 emitUi("toast", JSONObject().put("message", msg).put("error", true).toString())
+                emitUi("listening_state", JSONObject().put("listening", offlineVoice.isListening).toString())
+                overlayStatusCallback?.invoke(msg)
             }
         )
         emitUi("listening_state", JSONObject().put("listening", true).toString())
     }
 
     fun stopVoiceListening() {
+        manualVoiceStopRequested = true
         offlineVoice.stopListening()
         emitUi("listening_state", JSONObject().put("listening", false).toString())
+        overlayStatusCallback?.invoke("Mic paused")
     }
 
     suspend fun handleVoiceUtterance(utterance: String, audioSamples: FloatArray) {
@@ -154,7 +187,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             return
         }
 
-        // 2. Teach new no-code voice macro dynamically ("When I say Work Mode...")
+        // 2. Teach new no-code voice macro dynamically
         val taughtMacro = MacroEngine.parseVoiceMacro(utterance)
         if (taughtMacro != null) {
             db.saveMacro(taughtMacro.triggerPhrase, taughtMacro.description, taughtMacro.actionsJson, true)
@@ -184,7 +217,7 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             return
         }
 
-        // 4. General command / chat with biometric check for sensitive commands
+        // 4. General command / chat with instant Hinglish/English DeviceAutomationEngine & optional biometrics
         handleCommandOrChat(utterance, speakReply = true, fromVoice = true, samples = audioSamples)
     }
 
@@ -199,9 +232,37 @@ class JarvisRuntime private constructor(private val appContext: Context) {
         val cfg = db.getConfig()
         val lower = input.trim().lowercase()
 
+        // 1. Parse Hinglish/English OS-level Device Automation commands BEFORE sending to LLM
+        val parsedAction = DeviceAutomationEngine.parseCommand(input)
+        if (parsedAction != null) {
+            // Check Voice Biometric Lock if configured and audio sample came from Mic
+            val needBio = cfg.biometricLockEnabled && fromVoice && samples.isNotEmpty() &&
+                (parsedAction is com.jarvis.mobile.automation.ParsedDeviceAction.SendSms || looksSensitiveDeviceAction(lower))
+            if (needBio) {
+                val (ok, reason) = biometrics.verifyOwnerSamples(samples, 16000, cfg.biometricThreshold)
+                if (!ok) {
+                    db.addSecurityEvent("BIOMETRIC_BLOCK", "Blocked voice action ('$input'): $reason", "warning")
+                    val blockedMsg = "Voice verification fail hui ($reason) — sensitive command block kar diya gaya hai."
+                    emitUi("chat_reply", JSONObject().put("text", blockedMsg).put("engine", "VoiceLock").toString())
+                    if (speakReply) speakHuman(blockedMsg)
+                    return
+                }
+            }
+            val result = DeviceAutomationEngine.execute(appContext, db, deviceController, parsedAction)
+            db.addChatMessage("user", input, if (fromVoice) "voice" else "command", cfg.expertMode)
+            db.addChatMessage("assistant", result.hinglishConfirmation, "DeviceAutomationEngine", cfg.expertMode)
+            emitUi(
+                "chat_reply",
+                JSONObject().put("text", result.hinglishConfirmation).put("engine", "DeviceAutomationEngine").toString()
+            )
+            overlayStatusCallback?.invoke(result.hinglishConfirmation)
+            if (speakReply) speakHuman(result.hinglishConfirmation)
+            return
+        }
+
         // Sensitive actions gated by Voice Biometrics Lock when enabled
         val isSensitive = looksSensitiveDeviceAction(lower)
-        if (isSensitive && cfg.biometricLockEnabled && fromVoice) {
+        if (isSensitive && cfg.biometricLockEnabled && fromVoice && samples.isNotEmpty()) {
             val (ok, reason) = biometrics.verifyOwnerSamples(samples, 16000, cfg.biometricThreshold)
             if (!ok) {
                 db.addSecurityEvent("BIOMETRIC_BLOCK", "Blocked sensitive voice command ('$input'): $reason", "warning")
@@ -212,17 +273,17 @@ class JarvisRuntime private constructor(private val appContext: Context) {
             }
         }
 
-        // Quick local device automation intents before LLM
+        // Secondary direct developer/screen helpers
         val directResult = tryExecuteDirectDeviceCommand(lower, input)
         if (directResult != null) {
             db.addChatMessage("user", input, "command", cfg.expertMode)
             db.addChatMessage("assistant", directResult, "DeviceAutomation", cfg.expertMode)
             emitUi("chat_reply", JSONObject().put("text", directResult).put("engine", "DeviceAutomation").toString())
+            overlayStatusCallback?.invoke(directResult)
             if (speakReply) speakHuman(directResult)
             return
         }
 
-        // Check proactive health conditions while routing
         val health = deviceController.getDeviceHealth()
         if (health.batteryPct in 1..cfg.proactiveLowBatteryPct && !health.isCharging) {
             emitUi("toast", JSONObject().put("message", "Battery ${health.batteryPct}% hai — Power Saver routine suggest hai.").toString())
@@ -254,23 +315,15 @@ class JarvisRuntime private constructor(private val appContext: Context) {
 
     private fun tryExecuteDirectDeviceCommand(lower: String, raw: String): String? {
         return when {
-            lower.contains("flashlight on") || lower.contains("torch on") ->
-                deviceController.setFlashlight(true).getOrElse { it.message ?: "Error" }
-            lower.contains("flashlight off") || lower.contains("torch off") ->
-                deviceController.setFlashlight(false).getOrElse { it.message ?: "Error" }
-            lower.startsWith("open app ") || lower.startsWith("launch app ") -> {
-                val app = lower.removePrefix("open app ").removePrefix("launch app ").trim()
-                deviceController.openAppByQuery(app).getOrElse { it.message ?: "App not found" }
-            }
             lower.startsWith("termux:") -> {
                 val cmd = raw.substringAfter(":").trim()
                 deviceController.runTermuxCommand(cmd).getOrElse { it.message ?: "Termux launch failed" }
             }
             lower.contains("read screen") || lower.contains("screen padho") || lower.contains("explain screen") -> {
-                val svc = com.jarvis.mobile.automation.JarvisAccessibilityService.currentInstance()
+                val svc = JarvisAccessibilityEngine.currentInstance()
                 val text = svc?.captureCurrentScreenText().orEmpty()
                 if (text.isBlank()) {
-                    "Screen Reader service enable karein (Settings -> Permissions) taki main current screen padh sakun."
+                    "Screen Reader service enable karein (Permissions Setup) taki main current screen padh sakun."
                 } else {
                     "Screen text captured (${text.length} chars):\n${text.take(600)}"
                 }

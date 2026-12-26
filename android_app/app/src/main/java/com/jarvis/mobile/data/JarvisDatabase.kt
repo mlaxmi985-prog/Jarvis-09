@@ -167,6 +167,7 @@ class JarvisDatabase(context: Context) :
                 brainMode = o.optString("brainMode", "auto"),
                 expertMode = o.optString("expertMode", "tutor"),
                 onlineProvider = o.optString("onlineProvider", "gemini"),
+                fastApiServerUrl = o.optString("fastApiServerUrl", "http://127.0.0.1:8000"),
                 geminiApiKey = o.optString("geminiApiKey", ""),
                 geminiModel = o.optString("geminiModel", "gemini-2.5-flash"),
                 openAiApiKey = o.optString("openAiApiKey", ""),
@@ -180,6 +181,7 @@ class JarvisDatabase(context: Context) :
                 elevenLabsVoiceId = o.optString("elevenLabsVoiceId", ""),
                 xttsEndpointUrl = o.optString("xttsEndpointUrl", ""),
                 sttLanguage = o.optString("sttLanguage", "hi"),
+                continuousHandsFree = o.optBoolean("continuousHandsFree", false),
                 bargeInEnabled = o.optBoolean("bargeInEnabled", true),
                 biometricLockEnabled = o.optBoolean("biometricLockEnabled", false),
                 biometricThreshold = o.optDouble("biometricThreshold", 0.42).toFloat(),
@@ -202,6 +204,7 @@ class JarvisDatabase(context: Context) :
             put("brainMode", cfg.brainMode)
             put("expertMode", cfg.expertMode)
             put("onlineProvider", cfg.onlineProvider)
+            put("fastApiServerUrl", cfg.fastApiServerUrl)
             put("geminiApiKey", cfg.geminiApiKey)
             put("geminiModel", cfg.geminiModel)
             put("openAiApiKey", cfg.openAiApiKey)
@@ -215,6 +218,7 @@ class JarvisDatabase(context: Context) :
             put("elevenLabsVoiceId", cfg.elevenLabsVoiceId)
             put("xttsEndpointUrl", cfg.xttsEndpointUrl)
             put("sttLanguage", cfg.sttLanguage)
+            put("continuousHandsFree", cfg.continuousHandsFree)
             put("bargeInEnabled", cfg.bargeInEnabled)
             put("biometricLockEnabled", cfg.biometricLockEnabled)
             put("biometricThreshold", cfg.biometricThreshold.toDouble())

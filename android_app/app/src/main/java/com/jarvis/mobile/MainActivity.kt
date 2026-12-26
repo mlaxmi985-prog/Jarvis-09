@@ -9,17 +9,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
-import android.text.TextUtils
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -27,37 +34,101 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.EditText
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.jarvis.mobile.automation.FloatingOrbService
-import com.jarvis.mobile.automation.JarvisAccessibilityService
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.jarvis.mobile.automation.JarvisAccessibilityEngine
 import com.jarvis.mobile.automation.JarvisDeviceAdminReceiver
 import com.jarvis.mobile.automation.JarvisNotificationService
+import com.jarvis.mobile.automation.JarvisOSDaemon
 import com.jarvis.mobile.bridge.JarvisWebBridge
 import com.jarvis.mobile.core.JarvisRuntime
+import com.jarvis.mobile.nativecore.JarvisNativeEngine
+import com.jarvis.mobile.ui.JarvisOrbGLView
+import com.jarvis.mobile.ui.OrbVisualState
 import com.jarvis.mobile.vision.CameraVisionActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class LauncherAppEntry(
+    val label: String,
+    val packageName: String,
+    val icon: Drawable
+)
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var runtime: JarvisRuntime
+
+    // Native Material3 HUD & Launcher views
+    private lateinit var panelHudCore: View
+    private lateinit var panelAppDrawer: View
+    private lateinit var panelWebSuite: View
+    private lateinit var panelPermissionsSetup: View
+
+    private lateinit var navHudBtn: MaterialButton
+    private lateinit var navAppsBtn: MaterialButton
+    private lateinit var navSuiteBtn: MaterialButton
+    private lateinit var navSetupBtn: MaterialButton
+
+    private lateinit var tvHudClock: TextView
+    private lateinit var tvHudSysTelemetry: TextView
+    private lateinit var cardFirstLaunchPerms: MaterialCardView
+    private lateinit var jarvisGlOrbView: JarvisOrbGLView
+    private lateinit var tvOrbStateLabel: TextView
+    private lateinit var switchContinuousMode: MaterialSwitch
+    private lateinit var progressAudioWave: ProgressBar
+    private lateinit var tvLiveTranscript: TextView
+    private lateinit var tvHudReply: TextView
+    private lateinit var etHudCommand: EditText
+    private lateinit var tvPermSummaryDetail: TextView
+
+    // Searchable App Drawer
+    private lateinit var etAppSearch: EditText
+    private lateinit var gridAppsDrawer: GridView
+    private var allInstalledApps: List<LauncherAppEntry> = emptyList()
+    private var filteredApps: List<LauncherAppEntry> = emptyList()
+    private lateinit var appDrawerAdapter: AppGridAdapter
+
+    // Embedded AI OS WebView Suite
     private lateinit var webView: WebView
     private lateinit var backToCompanionBtn: Button
-    private lateinit var runtime: JarvisRuntime
 
     private var pendingBackupPassphrase: String = ""
     private var locationListener: LocationListener? = null
+    private var firstLaunchDismissed = false
+    private val telemetryHandler = Handler(Looper.getMainLooper())
+
+    private val telemetryTick = object : Runnable {
+        override fun run() {
+            updateNativeTelemetryHeader()
+            telemetryHandler.postDelayed(this, 3000L)
+        }
+    }
 
     private val corePermsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
+        refreshPermissionUiState()
         runtime.emitUi("state_refresh", "{}")
     }
 
@@ -114,7 +185,7 @@ class MainActivity : AppCompatActivity() {
             runtime.emitUi("toast", JSONObject().put("message", msg).toString())
             runtime.emitUi("state_refresh", "{}")
         }.onFailure { err ->
-            runtime.emitUi("toast", JSONObject().put("message", "Sample import failed: ${err.message}").put("error", true).toString())
+            runtime.emitUi("toast", JSONObject().put("message", "Sample failed: ${err.message}").put("error", true).toString())
         }
     }
 
@@ -162,22 +233,182 @@ class MainActivity : AppCompatActivity() {
     private val genericSettingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
+        refreshPermissionUiState()
         runtime.emitUi("state_refresh", "{}")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#08080A")
+        window.statusBarColor = Color.parseColor("#04070D")
         setContentView(R.layout.activity_main)
 
         runtime = JarvisRuntime.getInstance(applicationContext)
+        bindNativeHudViews()
+        setupWebViewSuite()
+        loadInstalledAppsAsync()
+        attachRuntimeListener()
+        refreshPermissionUiState()
+        syncNativeContinuousSwitch()
+        startHudLocationTelemetryIfPermitted()
+        handleIncomingIntent(intent)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (panelWebSuite.visibility == View.VISIBLE && webView.canGoBack()) {
+                    webView.goBack()
+                } else if (panelHudCore.visibility != View.VISIBLE) {
+                    showOsPanel(OsPanel.HUD)
+                }
+                // As a Home Launcher OS, pressing Back on the HUD root stays gracefully on Home
+            }
+        })
+    }
+
+    private enum class OsPanel { HUD, APPS, SUITE, SETUP }
+
+    private fun bindNativeHudViews() {
+        panelHudCore = findViewById(R.id.panelHudCore)
+        panelAppDrawer = findViewById(R.id.panelAppDrawer)
+        panelWebSuite = findViewById(R.id.panelWebSuite)
+        panelPermissionsSetup = findViewById(R.id.panelPermissionsSetup)
+
+        navHudBtn = findViewById(R.id.navHudBtn)
+        navAppsBtn = findViewById(R.id.navAppsBtn)
+        navSuiteBtn = findViewById(R.id.navSuiteBtn)
+        navSetupBtn = findViewById(R.id.navSetupBtn)
+
+        tvHudClock = findViewById(R.id.tvHudClock)
+        tvHudSysTelemetry = findViewById(R.id.tvHudSysTelemetry)
+        cardFirstLaunchPerms = findViewById(R.id.cardFirstLaunchPerms)
+        jarvisGlOrbView = findViewById(R.id.jarvisGlOrbView)
+        tvOrbStateLabel = findViewById(R.id.tvOrbStateLabel)
+        switchContinuousMode = findViewById(R.id.switchContinuousMode)
+        progressAudioWave = findViewById(R.id.progressAudioWave)
+        tvLiveTranscript = findViewById(R.id.tvLiveTranscript)
+        tvHudReply = findViewById(R.id.tvHudReply)
+        etHudCommand = findViewById(R.id.etHudCommand)
+        tvPermSummaryDetail = findViewById(R.id.tvPermSummaryDetail)
+
+        etAppSearch = findViewById(R.id.etAppSearch)
+        gridAppsDrawer = findViewById(R.id.gridAppsDrawer)
+        appDrawerAdapter = AppGridAdapter()
+        gridAppsDrawer.adapter = appDrawerAdapter
+        gridAppsDrawer.setOnItemClickListener { _, _, position, _ ->
+            val entry = filteredApps.getOrNull(position) ?: return@setOnItemClickListener
+            val launch = packageManager.getLaunchIntentForPackage(entry.packageName)
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+            }
+        }
+        etAppSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                filterAppDrawer(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        // Nav Tabs
+        navHudBtn.setOnClickListener { showOsPanel(OsPanel.HUD) }
+        navAppsBtn.setOnClickListener { showOsPanel(OsPanel.APPS) }
+        navSuiteBtn.setOnClickListener { showOsPanel(OsPanel.SUITE) }
+        navSetupBtn.setOnClickListener { showOsPanel(OsPanel.SETUP) }
+
+        findViewById<MaterialButton>(R.id.btnTopDaemonOrb).setOnClickListener {
+            Toast.makeText(this, setOsDaemonOrb(true), Toast.LENGTH_SHORT).show()
+        }
+
+        // First-launch banner buttons
+        findViewById<Button>(R.id.btnDismissFirstLaunch).setOnClickListener {
+            firstLaunchDismissed = true
+            cardFirstLaunchPerms.visibility = View.GONE
+        }
+        findViewById<MaterialButton>(R.id.btnQuickMic).setOnClickListener { handlePermissionAction("core_all") }
+        findViewById<MaterialButton>(R.id.btnQuickOverlay).setOnClickListener { handlePermissionAction("overlay") }
+        findViewById<MaterialButton>(R.id.btnQuickAcc).setOnClickListener { handlePermissionAction("accessibility") }
+
+        // Central 60 FPS OpenGL Shader Orb -> 1-tap Talk!
+        jarvisGlOrbView.setOnClickListener { ensureMicThenToggleListen() }
+        findViewById<MaterialButton>(R.id.btnHudStopVoice).setOnClickListener {
+            runtime.stopVoiceListening()
+            runtime.stopAllVoiceOutput()
+            jarvisGlOrbView.setVisualState(OrbVisualState.IDLE)
+            jarvisGlOrbView.setAudioAmplitude(0)
+            tvOrbStateLabel.text = "STOPPED // TAP ORB TO SPEAK"
+        }
+
+        switchContinuousMode.setOnCheckedChangeListener { _, isChecked ->
+            val cfg = runtime.db.getConfig()
+            if (cfg.continuousHandsFree != isChecked) {
+                runtime.db.saveConfig(cfg.copy(continuousHandsFree = isChecked))
+                runtime.emitUi("state_refresh", "{}")
+            }
+        }
+
+        // Quick Action Chips
+        findViewById<MaterialButton>(R.id.chipCmdTorchOn).setOnClickListener { dispatchHudTextCommand("Torch on") }
+        findViewById<MaterialButton>(R.id.chipCmdVolUp).setOnClickListener { dispatchHudTextCommand("Volume up") }
+        findViewById<MaterialButton>(R.id.chipCmdStatus).setOnClickListener { dispatchHudTextCommand("Battery CPU RAM status") }
+        findViewById<MaterialButton>(R.id.chipCmdCamera).setOnClickListener { launchCameraVision() }
+        findViewById<MaterialButton>(R.id.chipCmdLock).setOnClickListener { dispatchHudTextCommand("Lock screen") }
+
+        // Text Command Input
+        findViewById<MaterialButton>(R.id.btnHudSend).setOnClickListener {
+            val txt = etHudCommand.text?.toString()?.trim().orEmpty()
+            if (txt.isNotEmpty()) {
+                etHudCommand.setText("")
+                dispatchHudTextCommand(txt)
+            }
+        }
+        etHudCommand.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
+                val txt = etHudCommand.text?.toString()?.trim().orEmpty()
+                if (txt.isNotEmpty()) {
+                    etHudCommand.setText("")
+                    dispatchHudTextCommand(txt)
+                }
+                true
+            } else false
+        }
+
+        // Full Setup Panel Buttons
+        findViewById<MaterialButton>(R.id.btnSetupCorePerms).setOnClickListener { handlePermissionAction("core_all") }
+        findViewById<MaterialButton>(R.id.btnSetupOverlayPerm).setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) handlePermissionAction("overlay")
+            else Toast.makeText(this, setOsDaemonOrb(true), Toast.LENGTH_SHORT).show()
+        }
+        findViewById<MaterialButton>(R.id.btnSetupAccessibility).setOnClickListener { handlePermissionAction("accessibility") }
+        findViewById<MaterialButton>(R.id.btnSetupHomeLauncher).setOnClickListener { handlePermissionAction("home_launcher") }
+        findViewById<MaterialButton>(R.id.btnSetupNotifListener).setOnClickListener { handlePermissionAction("notification_listener") }
+        findViewById<MaterialButton>(R.id.btnSetupCallRole).setOnClickListener { handlePermissionAction("call_screening") }
+        findViewById<MaterialButton>(R.id.btnSetupDeviceAdmin).setOnClickListener { handlePermissionAction("device_admin") }
+    }
+
+    private fun showOsPanel(panel: OsPanel) {
+        panelHudCore.visibility = if (panel == OsPanel.HUD) View.VISIBLE else View.GONE
+        panelAppDrawer.visibility = if (panel == OsPanel.APPS) View.VISIBLE else View.GONE
+        panelWebSuite.visibility = if (panel == OsPanel.SUITE) View.VISIBLE else View.GONE
+        panelPermissionsSetup.visibility = if (panel == OsPanel.SETUP) View.VISIBLE else View.GONE
+    }
+
+    private fun dispatchHudTextCommand(text: String) {
+        tvLiveTranscript.text = "You: $text"
+        tvHudReply.text = "Routing command..."
+        jarvisGlOrbView.setVisualState(OrbVisualState.THINKING)
+        runtime.scope.launch {
+            runtime.handleCommandOrChat(text, speakReply = true, fromVoice = false)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebViewSuite() {
         webView = findViewById(R.id.jarvisWebView)
         backToCompanionBtn = findViewById(R.id.backToCompanionBtn)
-
         backToCompanionBtn.setOnClickListener { openOfflineUi() }
 
-        webView.setBackgroundColor(Color.parseColor("#08080A"))
+        webView.setBackgroundColor(Color.parseColor("#070709"))
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -187,15 +418,7 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
-
         webView.addJavascriptInterface(JarvisWebBridge(this, runtime), "JarvisBridge")
-
-        runtime.uiEventListener = { event, jsonPayload ->
-            runOnUiThread {
-                val js = "window.onJarvisNativeEvent && window.onJarvisNativeEvent(${JSONObject.quote(event)}, ${JSONObject.quote(jsonPayload)});"
-                webView.evaluateJavascript(js, null)
-            }
-        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -213,7 +436,7 @@ class MainActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Could not reach Streamlit server — returning to Offline Companion.",
+                        "Could not reach Streamlit server — returning to AI OS Suite.",
                         Toast.LENGTH_LONG
                     ).show()
                     openOfflineUi()
@@ -231,21 +454,165 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else if (webView.url != null && !webView.url!!.startsWith("file:///android_asset/")) {
-                    openOfflineUi()
-                } else {
-                    finish()
-                }
-            }
-        })
-
         webView.loadUrl(OFFLINE_URL)
-        startHudLocationTelemetryIfPermitted()
-        handleIncomingIntent(intent)
+    }
+
+    private fun attachRuntimeListener() {
+        runtime.uiEventListener = { event, jsonPayload ->
+            runOnUiThread {
+                val data = runCatching { JSONObject(jsonPayload) }.getOrNull() ?: JSONObject()
+                when (event) {
+                    "orb_level" -> {
+                        val lvl = data.optInt("level", 0)
+                        jarvisGlOrbView.setAudioAmplitude(lvl)
+                        progressAudioWave.progress = lvl
+                    }
+                    "listening_state" -> {
+                        val listening = data.optBoolean("listening", false)
+                        if (listening) {
+                            jarvisGlOrbView.setVisualState(OrbVisualState.LISTENING)
+                            val modeTxt = runtime.offlineVoice.activeSttMode
+                            tvOrbStateLabel.text = "LISTENING [$modeTxt] // TAP TO PAUSE"
+                        } else {
+                            jarvisGlOrbView.setVisualState(OrbVisualState.IDLE)
+                            jarvisGlOrbView.setAudioAmplitude(0)
+                            progressAudioWave.progress = 0
+                            tvOrbStateLabel.text = "TAP ORB TO TALK // READY"
+                        }
+                    }
+                    "speaking_state" -> {
+                        val speaking = data.optBoolean("speaking", false)
+                        if (speaking) {
+                            jarvisGlOrbView.setVisualState(OrbVisualState.SPEAKING)
+                            tvOrbStateLabel.text = "SPEAKING HUMAN-STYLE..."
+                        } else if (!runtime.offlineVoice.isListening) {
+                            jarvisGlOrbView.setVisualState(OrbVisualState.IDLE)
+                            tvOrbStateLabel.text = "TAP ORB TO TALK // READY"
+                        }
+                    }
+                    "stt_engine" -> {
+                        val eng = data.optString("engine", "STT")
+                        tvOrbStateLabel.text = "MIC ACTIVE // $eng"
+                    }
+                    "stt_partial" -> {
+                        tvLiveTranscript.text = "Listening: ${data.optString("text", "")}"
+                    }
+                    "stt_final" -> {
+                        tvLiveTranscript.text = "Heard: ${data.optString("text", "")}"
+                        jarvisGlOrbView.setVisualState(OrbVisualState.THINKING)
+                    }
+                    "brain_progress" -> {
+                        tvHudReply.text = data.optString("status", "Thinking...")
+                    }
+                    "chat_reply" -> {
+                        val eng = data.optString("engine", "Brain")
+                        val txt = data.optString("text", "")
+                        tvHudReply.text = "[$eng]\n$txt"
+                    }
+                    "vision_captured" -> {
+                        val ocr = data.optString("ocr", "")
+                        val labels = data.optString("labels", "")
+                        showOsPanel(OsPanel.HUD)
+                        tvHudReply.text = "[CameraVision]\nLabels: $labels\nOCR: ${ocr.take(400)}"
+                    }
+                    "toast" -> {
+                        val msg = data.optString("message", "")
+                        if (msg.isNotBlank()) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val js = "window.onJarvisNativeEvent && window.onJarvisNativeEvent(${JSONObject.quote(event)}, ${JSONObject.quote(jsonPayload)});"
+                webView.evaluateJavascript(js, null)
+            }
+        }
+    }
+
+    fun syncNativeContinuousSwitch() {
+        val continuous = runtime.db.getConfig().continuousHandsFree
+        if (switchContinuousMode.isChecked != continuous) {
+            switchContinuousMode.isChecked = continuous
+        }
+    }
+
+    private fun updateNativeTelemetryHeader() {
+        tvHudClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val h = runtime.deviceController.getDeviceHealth()
+        val nat = JarvisNativeEngine.readTelemetry()
+        val online = if (runtime.cloudAi.isOnline()) "ONLINE" else "OFFLINE"
+        val ramAvail = if (nat.ramAvailMb > 0) nat.ramAvailMb else h.ramAvailMb
+        tvHudSysTelemetry.text = "BAT ${h.batteryPct}%${if (h.isCharging) "+" else ""} | CPU ${nat.cpuPct}% | RAM ${ramAvail}MB | $online"
+    }
+
+    private fun refreshPermissionUiState() {
+        val p = collectPermissionStatesJson()
+        val mic = p.optBoolean("mic")
+        val overlay = p.optBoolean("overlay")
+        val acc = p.optBoolean("accessibility")
+        val callSms = p.optBoolean("phone") && p.optBoolean("callPhone") && p.optBoolean("sms")
+        val allEssential = mic && overlay && acc && callSms
+
+        cardFirstLaunchPerms.visibility = if (!allEssential && !firstLaunchDismissed) View.VISIBLE else View.GONE
+
+        tvPermSummaryDetail.text = buildString {
+            appendLine("${if (mic) "✓" else "○"} Microphone & Notifications")
+            appendLine("${if (overlay) "✓" else "○"} Display Over Apps (Floating Orb)")
+            appendLine("${if (acc) "✓" else "○"} Accessibility Engine (Home/Back/Lock/Auto-Click)")
+            appendLine("${if (callSms) "✓" else "○"} Direct Call, Contacts & SMS")
+            appendLine("${if (p.optBoolean("notificationListener")) "✓" else "○"} Notification Auto-Pilot & Phishing Guard")
+            append("${if (p.optBoolean("deviceAdmin")) "✓" else "○"} Security Intruder Guard")
+        }
+    }
+
+    private fun loadInstalledAppsAsync() {
+        runtime.scope.launch {
+            val pm = packageManager
+            val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolved = pm.queryIntentActivities(intent, 0)
+            val entries = resolved.mapNotNull { ri ->
+                val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                if (pkg == packageName) return@mapNotNull null
+                val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(pkg)
+                val icon = runCatching { ri.loadIcon(pm) }.getOrNull() ?: return@mapNotNull null
+                LauncherAppEntry(label, pkg, icon)
+            }.sortedBy { it.label.lowercase() }
+
+            withContext(Dispatchers.Main) {
+                allInstalledApps = entries
+                filterAppDrawer(etAppSearch.text?.toString().orEmpty())
+            }
+        }
+    }
+
+    private fun filterAppDrawer(query: String) {
+        val q = query.trim().lowercase()
+        filteredApps = if (q.isEmpty()) allInstalledApps
+        else allInstalledApps.filter { it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
+        appDrawerAdapter.notifyDataSetChanged()
+    }
+
+    private inner class AppGridAdapter : BaseAdapter() {
+        override fun getCount(): Int = filteredApps.size
+        override fun getItem(position: Int): Any = filteredApps[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val v = convertView ?: LayoutInflater.from(this@MainActivity).inflate(R.layout.item_app_drawer, parent, false)
+            val item = filteredApps[position]
+            v.findViewById<ImageView>(R.id.appIconImg).setImageDrawable(item.icon)
+            v.findViewById<TextView>(R.id.appLabelTxt).text = item.label
+            return v
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        jarvisGlOrbView.onResume()
+        telemetryHandler.post(telemetryTick)
+        refreshPermissionUiState()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        jarvisGlOrbView.onPause()
+        telemetryHandler.removeCallbacks(telemetryTick)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -263,6 +630,7 @@ class MainActivity : AppCompatActivity() {
         val trimmed = url.trim()
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             runOnUiThread {
+                showOsPanel(OsPanel.SUITE)
                 backToCompanionBtn.visibility = View.VISIBLE
                 webView.loadUrl(trimmed)
             }
@@ -343,18 +711,18 @@ class MainActivity : AppCompatActivity() {
         cameraVisionLauncher.launch(Intent(this, CameraVisionActivity::class.java))
     }
 
-    fun setFloatingOrbService(enable: Boolean): String {
+    fun setOsDaemonOrb(enable: Boolean): String {
         if (enable && !Settings.canDrawOverlays(this)) {
             handlePermissionAction("overlay")
-            return "Please grant Display Over Other Apps permission, then toggle Orb ON."
+            return "Please grant Display Over Other Apps permission, then tap Orb Daemon again."
         }
-        val svcIntent = Intent(this, FloatingOrbService::class.java)
+        val svcIntent = Intent(this, JarvisOSDaemon::class.java)
         return if (enable) {
             ContextCompat.startForegroundService(this, svcIntent)
-            "Floating Jarvis Orb launched"
+            "JARVIS OS Daemon Floating Orb launched"
         } else {
             stopService(svcIntent)
-            "Floating Jarvis Orb stopped"
+            "JARVIS OS Daemon stopped"
         }
     }
 
@@ -367,12 +735,13 @@ class MainActivity : AppCompatActivity() {
         val notifOk = enabledListeners.contains(ComponentName(this, JarvisNotificationService::class.java).flattenToString())
 
         val enabledAcc = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        val accOk = enabledAcc.contains(ComponentName(this, JarvisAccessibilityService::class.java).flattenToString())
+        val accOk = enabledAcc.contains(ComponentName(this, JarvisAccessibilityEngine::class.java).flattenToString())
 
         return JSONObject().apply {
             put("mic", granted(Manifest.permission.RECORD_AUDIO))
             put("camera", granted(Manifest.permission.CAMERA))
             put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION))
+            put("callPhone", granted(Manifest.permission.CALL_PHONE))
             put("phone", granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.ANSWER_PHONE_CALLS))
             put("contacts", granted(Manifest.permission.READ_CONTACTS))
             put("sms", granted(Manifest.permission.SEND_SMS) && granted(Manifest.permission.RECEIVE_SMS))
@@ -394,6 +763,7 @@ class MainActivity : AppCompatActivity() {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION,
                     Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.CALL_PHONE,
                     Manifest.permission.READ_PHONE_STATE,
                     Manifest.permission.ANSWER_PHONE_CALLS,
                     Manifest.permission.SEND_SMS,
@@ -415,6 +785,16 @@ class MainActivity : AppCompatActivity() {
             }
             "accessibility" -> {
                 genericSettingsLauncher.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            "home_launcher" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val rm = getSystemService(RoleManager::class.java)
+                    if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                        genericSettingsLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                        return
+                    }
+                }
+                genericSettingsLauncher.launch(Intent(Settings.ACTION_HOME_SETTINGS))
             }
             "notification_listener" -> {
                 genericSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

@@ -16,15 +16,16 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
- * Cloud Super-Brain Engine supporting Gemini, OpenAI, Custom OpenAI-compatible APIs,
- * plus free live web search (DuckDuckGo Instant Answer + Wikipedia summary) when online.
+ * Cloud Super-Brain Engine (Priority Level 3):
+ * Connects to Python FastAPI Server (`cloud_brain/app.py`), Gemini, OpenAI, Custom endpoints,
+ * and free live DuckDuckGo/Wikipedia search when online.
  */
 class CloudAiEngine(private val context: Context) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(18, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
-        .writeTimeout(18, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -38,6 +39,7 @@ class CloudAiEngine(private val context: Context) {
 
     fun hasConfiguredKey(cfg: ApiAndPersonaConfig): Boolean {
         return when (cfg.onlineProvider.lowercase()) {
+            "fastapi" -> cfg.fastApiServerUrl.isNotBlank()
             "gemini" -> cfg.geminiApiKey.isNotBlank()
             "openai" -> cfg.openAiApiKey.isNotBlank()
             "custom" -> cfg.customBaseUrl.isNotBlank() && cfg.customApiKey.isNotBlank()
@@ -50,11 +52,10 @@ class CloudAiEngine(private val context: Context) {
         val sb = StringBuilder()
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
 
-        // 1. DuckDuckGo Instant Answer JSON API
         runCatching {
             val req = Request.Builder()
                 .url("https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1&skip_disambig=1")
-                .header("User-Agent", "JarvisAndroidOS/2.0")
+                .header("User-Agent", "JarvisAndroidOS/3.0")
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
@@ -76,12 +77,11 @@ class CloudAiEngine(private val context: Context) {
             }
         }
 
-        // 2. Wikipedia OpenSearch + Summary fallback for factual queries
         if (sb.isEmpty()) {
             runCatching {
                 val searchReq = Request.Builder()
                     .url("https://en.wikipedia.org/w/api.php?action=opensearch&search=$encoded&limit=2&namespace=0&format=json")
-                    .header("User-Agent", "JarvisAndroidOS/2.0")
+                    .header("User-Agent", "JarvisAndroidOS/3.0")
                     .build()
                 client.newCall(searchReq).execute().use { resp ->
                     if (resp.isSuccessful) {
@@ -92,7 +92,7 @@ class CloudAiEngine(private val context: Context) {
                             val title = URLEncoder.encode(titles.getString(0), "UTF-8").replace("+", "_")
                             val sumReq = Request.Builder()
                                 .url("https://en.wikipedia.org/api/rest_v1/page/summary/$title")
-                                .header("User-Agent", "JarvisAndroidOS/2.0")
+                                .header("User-Agent", "JarvisAndroidOS/3.0")
                                 .build()
                             client.newCall(sumReq).execute().use { sr ->
                                 if (sr.isSuccessful) {
@@ -120,6 +120,7 @@ class CloudAiEngine(private val context: Context) {
             return@withContext Result.failure(IllegalStateException("Device offline"))
         }
         when (cfg.onlineProvider.lowercase()) {
+            "fastapi" -> callFastApiCloudBrain(cfg, systemPrompt, userPrompt)
             "openai" -> callOpenAiCompatible(
                 endpoint = "https://api.openai.com/v1/chat/completions",
                 apiKey = cfg.openAiApiKey,
@@ -144,6 +145,38 @@ class CloudAiEngine(private val context: Context) {
                 systemPrompt = systemPrompt,
                 userPrompt = userPrompt
             )
+        }
+    }
+
+    private fun callFastApiCloudBrain(
+        cfg: ApiAndPersonaConfig,
+        systemPrompt: String,
+        userPrompt: String
+    ): Result<String> {
+        val base = cfg.fastApiServerUrl.trim().trimEnd('/')
+        if (base.isBlank()) return Result.failure(IllegalStateException("FastAPI server URL missing"))
+        return runCatching {
+            val payload = JSONObject().apply {
+                put("user_id", cfg.userName.ifBlank { "default" })
+                put("message", userPrompt)
+                put("system_context", systemPrompt)
+                put("expert_mode", cfg.expertMode)
+                put("language", cfg.sttLanguage)
+                if (cfg.geminiApiKey.isNotBlank()) put("gemini_api_key", cfg.geminiApiKey)
+            }
+            val req = Request.Builder()
+                .url("$base/chat")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    throw RuntimeException("FastAPI HTTP ${resp.code}: ${raw.take(200)}")
+                }
+                val text = JSONObject(raw).optString("reply", "").trim()
+                if (text.isBlank()) throw RuntimeException("Empty FastAPI reply")
+                HumanPersonaPrompt.sanitizeHumanOutput(text)
+            }
         }
     }
 

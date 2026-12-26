@@ -17,6 +17,7 @@ class JarvisApplication : Application() {
         PDFBoxResourceLoader.init(applicationContext)
         createNotificationChannels()
         runtime = JarvisRuntime.getInstance(applicationContext)
+        runtime.prewarmVoiceEngines()
     }
 
     private fun createNotificationChannels() {

@@ -16,27 +16,55 @@ import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.jarvis.mobile.JarvisApplication
 import com.jarvis.mobile.MainActivity
 import com.jarvis.mobile.core.JarvisRuntime
 import kotlin.math.abs
+import kotlin.math.sin
 
 /**
- * Draggable glowing black-and-orange Floating Jarvis Orb System Overlay:
- * Stays accessible over all apps for 1-tap voice capture.
+ * START_STICKY OS Daemon keeping JARVIS reachable over every app with a draggable
+ * holographic Cyan/Blue Floating Voice Orb and live status overlay pill.
  */
-class FloatingOrbService : Service() {
+class JarvisOSDaemon : Service() {
 
     private var windowManager: WindowManager? = null
-    private var orbView: OrbOverlayView? = null
+    private var orbView: HolographicOrbOverlayView? = null
+    private var statusBadgeView: TextView? = null
+    private var badgeParams: WindowManager.LayoutParams? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var pulsePhase = 0f
+
+    private val hideBadgeRunnable = Runnable {
+        statusBadgeView?.visibility = View.GONE
+    }
+
+    private val pulseRunnable = object : Runnable {
+        override fun run() {
+            val runtime = JarvisRuntime.getInstance(applicationContext)
+            if (runtime.offlineVoice.isListening || runtime.offlineVoice.isSpeaking || runtime.cloudVoice.isSpeaking) {
+                pulsePhase += 0.35f
+                orbView?.invalidate()
+                handler.postDelayed(this, 110L)
+            } else {
+                orbView?.invalidate()
+                handler.postDelayed(this, 600L)
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,6 +73,10 @@ class FloatingOrbService : Service() {
         startForegroundSafe()
         if (Settings.canDrawOverlays(this)) {
             attachFloatingOrb()
+            JarvisRuntime.getInstance(applicationContext).overlayStatusCallback = { msg ->
+                handler.post { showFloatingStatusPill(msg) }
+            }
+            handler.post(pulseRunnable)
         } else {
             stopSelf()
         }
@@ -59,7 +91,7 @@ class FloatingOrbService : Service() {
     }
 
     private fun startForegroundSafe() {
-        val stopIntent = Intent(this, FloatingOrbService::class.java).apply { action = ACTION_STOP_ORB }
+        val stopIntent = Intent(this, JarvisOSDaemon::class.java).apply { action = ACTION_STOP_ORB }
         val stopPi = PendingIntent.getService(
             this, 10, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -74,11 +106,11 @@ class FloatingOrbService : Service() {
 
         val notif: Notification = NotificationCompat.Builder(this, JarvisApplication.CHANNEL_ORB)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("JARVIS Core Orb Active")
-            .setContentText("Tap glowing orb over any app for instant voice command")
+            .setContentTitle("JARVIS OS Daemon Running")
+            .setContentText("Tap Floating Voice Orb over any app to speak commands")
             .setOngoing(true)
             .setContentIntent(openPi)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Orb", stopPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Daemon", stopPi)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -97,7 +129,8 @@ class FloatingOrbService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun attachFloatingOrb() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val sizePx = (64 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val sizePx = (64 * density).toInt()
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -117,7 +150,31 @@ class FloatingOrbService : Service() {
             y = 260
         }
 
-        val view = OrbOverlayView(this)
+        val bParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = params.x + sizePx + 12
+            y = params.y + 12
+        }
+        badgeParams = bParams
+
+        val badge = TextView(this).apply {
+            setBackgroundColor(Color.parseColor("#E606111D"))
+            setTextColor(Color.parseColor("#00F0FF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(18, 10, 18, 10)
+            maxWidth = (210 * density).toInt()
+            visibility = View.GONE
+        }
+        statusBadgeView = badge
+        runCatching { windowManager?.addView(badge, bParams) }
+
+        val view = HolographicOrbOverlayView(this) { pulsePhase }
         view.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
@@ -143,13 +200,19 @@ class FloatingOrbService : Service() {
                         if (abs(dx) > 10 || abs(dy) > 10) moved = true
                         params.x = startX + dx
                         params.y = startY + dy
+                        bParams.x = params.x + sizePx + 10
+                        bParams.y = params.y + 10
                         windowManager?.updateViewLayout(view, params)
+                        statusBadgeView?.let { sb -> runCatching { windowManager?.updateViewLayout(sb, bParams) } }
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
                         val heldMs = System.currentTimeMillis() - downAt
                         if (!moved && heldMs > 900L) {
-                            stopSelf()
+                            val homeIntent = Intent(this@JarvisOSDaemon, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            }
+                            startActivity(homeIntent)
                         } else if (!moved) {
                             onOrbTapped()
                         }
@@ -164,13 +227,23 @@ class FloatingOrbService : Service() {
         windowManager?.addView(view, params)
     }
 
+    private fun showFloatingStatusPill(msg: String) {
+        val sb = statusBadgeView ?: return
+        sb.text = msg.take(75)
+        sb.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBadgeRunnable)
+        handler.postDelayed(hideBadgeRunnable, 4200L)
+    }
+
     private fun onOrbTapped() {
         val runtime = JarvisRuntime.getInstance(applicationContext)
         if (runtime.offlineVoice.isListening) {
             runtime.stopVoiceListening()
+            showFloatingStatusPill("Mic paused")
         } else {
             val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (hasMic) {
+                showFloatingStatusPill("Listening...")
                 runtime.startVoiceListening()
             } else {
                 val wake = Intent(this, MainActivity::class.java).apply {
@@ -185,21 +258,28 @@ class FloatingOrbService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        handler.removeCallbacksAndMessages(null)
+        JarvisRuntime.getInstance(applicationContext).overlayStatusCallback = null
         orbView?.let { runCatching { windowManager?.removeView(it) } }
+        statusBadgeView?.let { runCatching { windowManager?.removeView(it) } }
         orbView = null
+        statusBadgeView = null
     }
 
-    private class OrbOverlayView(context: Context) : View(context) {
+    private class HolographicOrbOverlayView(
+        context: Context,
+        private val phaseProvider: () -> Float
+    ) : View(context) {
         private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 5f
-            color = Color.parseColor("#FF6B00")
+            color = Color.parseColor("#00F0FF")
         }
         private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            textSize = 26f
+            textSize = 24f
             isFakeBoldText = true
         }
 
@@ -207,22 +287,37 @@ class FloatingOrbService : Service() {
             super.onDraw(canvas)
             val cx = width / 2f
             val cy = height / 2f
-            val r = minOf(cx, cy) - 6f
+            val runtime = JarvisRuntime.getInstance(context)
+            val listening = runtime.offlineVoice.isListening
+            val speaking = runtime.offlineVoice.isSpeaking || runtime.cloudVoice.isSpeaking
+            val wave = if (listening || speaking) 3f * sin(phaseProvider()) else 0f
+            val r = (minOf(cx, cy) - 8f) + wave
+
+            ringPaint.color = when {
+                listening -> Color.parseColor("#00F0FF")
+                speaking -> Color.parseColor("#FF8C2A")
+                else -> Color.parseColor("#1E7BFF")
+            }
+
             corePaint.shader = RadialGradient(
-                cx, cy, r,
+                cx, cy, r.coerceAtLeast(10f),
                 intArrayOf(
-                    Color.parseColor("#FFB366"),
-                    Color.parseColor("#FF6B00"),
-                    Color.parseColor("#180A00"),
-                    Color.parseColor("#08080A")
+                    Color.parseColor("#99F8FF"),
+                    Color.parseColor("#0095FF"),
+                    Color.parseColor("#05172E"),
+                    Color.parseColor("#03070D")
                 ),
                 floatArrayOf(0f, 0.45f, 0.8f, 1f),
                 Shader.TileMode.CLAMP
             )
-            canvas.drawCircle(cx, cy, r, corePaint)
-            canvas.drawCircle(cx, cy, r, ringPaint)
-            val active = JarvisRuntime.getInstance(context).offlineVoice.isListening
-            canvas.drawText(if (active) "MIC" else "J", cx, cy + 9f, textPaint)
+            canvas.drawCircle(cx, cy, r.coerceAtLeast(10f), corePaint)
+            canvas.drawCircle(cx, cy, r.coerceAtLeast(10f), ringPaint)
+            val label = when {
+                listening -> "REC"
+                speaking -> "SPK"
+                else -> "J"
+            }
+            canvas.drawText(label, cx, cy + 8f, textPaint)
         }
     }
 

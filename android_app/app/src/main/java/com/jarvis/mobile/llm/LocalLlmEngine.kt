@@ -120,7 +120,9 @@ class LocalLlmEngine(private val context: Context) {
                 }
             }
 
-            onProgress("Loading $assetFileName into native llama.cpp...")
+            val headerReport = com.jarvis.mobile.nativecore.JarvisNativeEngine.verifyGgufModel(outFile.absolutePath)
+            Log.i(TAG, "Native C++ GGUF header verify: $headerReport")
+            onProgress("Loading $assetFileName into native C++ / llama.cpp...")
             loadUriInternal(Uri.fromFile(outFile).toString(), assetFileName)
         } catch (t: Throwable) {
             isModelLoading = false

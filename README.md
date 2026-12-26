@@ -136,11 +136,12 @@ Inside **07 // Content & Animation Studio**:
 
 ## 08 / Heavyweight All-in-One Master Android AI OS (`android_app/`) & Download Guide
 
-- **`android_app/`**: Full Kotlin + native AI Android APK (`android:largeHeap="true"`, uncompressed `noCompress` model loading) that bundles real offline AI engines inside `.github/workflows/build-apk.yml` right before `./gradlew assembleDebug`:
-  - **Offline LLM Brain**: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` via `llamacpp-kotlin` (`LlamaHelper`), plus custom `.gguf` import & Cloud Super-Brain (Gemini / OpenAI / Custom API + live web search).
-  - **Same My Voice & Biometrics**: 1–2 min Hindi/Hinglish WAV sample recorder, ElevenLabs Instant Voice Cloning & XTTS-v2 streaming + natural barge-in, **Vosk Hindi (`hi`) & Indian English (`en-in`)** offline STT, **Sherpa-ONNX + Piper Neural (`hi_IN-rohan-medium` / `en_US-amy-low`)** offline TTS, and **Sherpa-ONNX `3DSpeaker`** speaker verification lock.
-  - **Vault & Document Brain**: Persistent SQLite Knowledge Vault, encrypted `EncryptedSharedPreferences`, PDF/TXT/Image-OCR (`PdfBox` + ML Kit), and 1-tap AES-256-GCM encrypted backup export/restore (`.jarvisbak`).
-  - **Phone Automation, Vision & Security Guard**: CallScreening/InCallService Auto-Attend, WhatsApp/SMS Notification Auto-Pilot, Accessibility Screen Reader, No-Code Voice Macros, CameraX + ML Kit Vision Scanner, Draggable Floating Jarvis Orb Overlay, Hands-Free Iron Man Driving HUD, Phishing Link Guard, Intruder Device Admin Log, Secret Voice SOS (GPS SMS + offline audio), Termux `RUN_COMMAND` bridge, and optional LAN PC Sync Bridge (`python -m jarvis.mobile_bridge --host 0.0.0.0`).
+- **`android_app/`**: Multi-Language System-Level Android AI Operating System (`android:largeHeap="true"`, uncompressed `noCompress` model loading) combining Kotlin Native Launcher + C++ NDK/JNI + GLSL ES 3.0 + SQLite + Python FastAPI Cloud Super-Brain:
+  - **Offline LLM Brain**: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` via `llamacpp-kotlin` (`LlamaHelper`) with C++ GGUF header verification, plus custom `.gguf` import & Cloud Super-Brain (FastAPI / Gemini / OpenAI / Custom API + live web search).
+  - **Zero-Fail Hybrid Voice & Biometrics**: 1–2 min Hindi/Hinglish WAV sample recorder, ElevenLabs Instant Voice Cloning & XTTS-v2 streaming + natural barge-in, **Sherpa-ONNX Silero VAD + Whisper Tiny int8** offline STT + **Piper Neural (`hi_IN-rohan-medium` / `en_US-amy-low`)** offline TTS with instant automatic fallback to Android native `SpeechRecognizer` and `TextToSpeech` (`hi-IN` / `en-IN`), plus **Sherpa-ONNX `3DSpeaker`** speaker verification lock.
+  - **System-Level OS Core**: Default Home Launcher (`CATEGORY_HOME`), Material3 Holographic HUD + Searchable App Drawer (`PackageManager`), `JarvisAccessibilityEngine` (Home, Back, Recents, Notifications, Lock Screen, UI element auto-click), `JarvisOSDaemon` (`START_STICKY` draggable Floating Voice Orb), and Priority Level-1 `DeviceAutomationEngine` Hinglish OS command router.
+  - **C++ NDK & GLSL Shaders**: `jarvis_native.cpp` (`CMakeLists.txt` C++17 JNI) for fast audio PCM RMS DSP, Linux `/proc` CPU/RAM telemetry, and GGUF header validation paired with a 60 FPS OpenGL ES 3.0 Neural Arc-Reactor Orb shader (`assets/shaders/orb_shader.glsl`).
+  - **Vault, Vision & Security Guard**: Persistent SQLite Knowledge Vault, encrypted `EncryptedSharedPreferences`, PDF/TXT/Image-OCR (`PdfBox` + ML Kit), CameraX + ML Kit Vision Scanner, Hands-Free Iron Man Driving HUD, Phishing Link Guard, Intruder Device Admin Log, Secret Voice SOS, Termux `RUN_COMMAND` bridge, and LAN PC Sync Bridge (`python -m jarvis.mobile_bridge --host 0.0.0.0`).
 - **`app.py` Mobile CSS**: Uses **Inter** typography and responsive `@media (max-width: 768px)` / `@media (max-width: 480px)` rules while keeping Streamlit bound to `127.0.0.1` ([.streamlit/config.toml](.streamlit/config.toml)).
 
 ### Build & Download Heavyweight `app-debug.apk` on GitHub Mobile (No PC / Android Studio Needed)
@@ -148,6 +149,20 @@ Inside **07 // Content & Animation Studio**:
 2. Tap the **Actions** tab at the top/menu.
 3. Select **Build JARVIS Android APK** (`.github/workflows/build-apk.yml`).
 4. Tap **Run workflow** -> select branch **`main`** -> tap **Run workflow** (it also runs automatically on every `git push`).
-5. Wait for the green checkmark (downloads & bundles ~760 MB of offline AI models cleanly during CI), scroll down to **Artifacts**, and tap **`jarvis-app-debug-apk`** to download the `.zip` containing **`app-debug.apk`**.
+5. Wait for the green checkmark (runs Python `pytest`, downloads offline AI models, compiles C++ NDK + Kotlin, runs unit tests, and builds the APK), scroll down to **Artifacts**, and tap **`jarvis-app-debug-apk`** to download the `.zip` containing **`app-debug.apk`**.
 6. Extract the `.zip` in your phone's Files app and tap **`app-debug.apk`** to install (enable *Install unknown apps* if prompted).
+
+---
+
+## 09 / Python FastAPI Cloud Super-Brain (`cloud_brain/app.py`)
+
+Run the optional LAN/Cloud Super-Brain API server (thread-safe SQLite memory vault, chat history, voice macros, notes, CORS enabled, and graceful no-key local fallback when `GEMINI_API_KEY` is unset):
+
+```bash
+export GEMINI_API_KEY="your-key-optional"
+uvicorn cloud_brain.app:app --host 0.0.0.0 --port 8000
+```
+
+Then select **Python FastAPI Cloud Brain** in the Android app's Brain settings and enter your server URL (e.g. `http://<your-pc-lan-ip>:8000` or `http://127.0.0.1:8000`).
+
 

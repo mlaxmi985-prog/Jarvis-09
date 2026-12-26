@@ -118,7 +118,8 @@ data class ApiAndPersonaConfig(
     val userName: String = "Boss",
     val brainMode: String = "auto",
     val expertMode: String = "tutor",
-    val onlineProvider: String = "gemini", // gemini, openai, custom
+    val onlineProvider: String = "gemini", // fastapi, gemini, openai, custom
+    val fastApiServerUrl: String = "http://127.0.0.1:8000",
     val geminiApiKey: String = "",
     val geminiModel: String = "gemini-2.5-flash",
     val openAiApiKey: String = "",
@@ -132,6 +133,7 @@ data class ApiAndPersonaConfig(
     val elevenLabsVoiceId: String = "",
     val xttsEndpointUrl: String = "",
     val sttLanguage: String = "hi", // hi, en-in
+    val continuousHandsFree: Boolean = false,
     val bargeInEnabled: Boolean = true,
     val biometricLockEnabled: Boolean = false,
     val biometricThreshold: Float = 0.42f,
