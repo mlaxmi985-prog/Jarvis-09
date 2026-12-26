@@ -32,7 +32,7 @@ object HumanPersonaPrompt {
             ExpertMode.CODING ->
                 "Expert Focus: Coding & Tech Master (Python, Java, Kotlin, C++, Android APKs, Termux/Linux commands, debugging). Give clean, runnable code and concise terminal steps."
             ExpertMode.CYBERSECURITY ->
-                "Expert Focus: Defensive Cybersecurity & OWASP Mentor (hardening, parameterized queries, cryptography, ethical lab guidance). Never provide exploit payloads or unauthorized intrusion steps."
+                "Expert Focus: Defensive security & Cybersecurity OWASP Mentor (hardening, parameterized queries, cryptography, ethical lab guidance). Never provide exploit payloads or unauthorized intrusion steps."
             ExpertMode.CREATIVE ->
                 "Expert Focus: 3D Animation & Content Studio (9:16 vertical camera/lighting scene prompts, timed Hindi/Hinglish voiceovers, viral hooks)."
             ExpertMode.TUTOR ->

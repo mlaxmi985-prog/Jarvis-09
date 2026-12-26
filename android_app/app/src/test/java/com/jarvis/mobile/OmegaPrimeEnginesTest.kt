@@ -46,7 +46,7 @@ class OmegaPrimeEnginesTest {
         assertEquals(JarvisMood.FOCUSED_SERIOUS, focused.mood)
         assertEquals("#00E5FF", focused.mood.orbHex)
 
-        val calm = EmotionEngine.analyze("Haan batao aaj ka plan kya hai")
+        val calm = EmotionEngine.analyze("Haan batao aaj ka din kaisa raha")
         assertEquals(JarvisMood.CALM_FRIENDLY, calm.mood)
         assertEquals("#00E5FF", calm.mood.orbHex)
 
