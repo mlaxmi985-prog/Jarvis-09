@@ -57,12 +57,12 @@ class OmegaPrimeEnginesTest {
     @Test
     fun offlineVoiceSelectsIndianHindiExcludingForeignAndAdaptiveVolume() {
         val candidates = listOf(
-            OfflineVoiceEngine.VoiceCandidate("es-es-local", "es-ES", isNetwork = false, quality = 500),
-            OfflineVoiceEngine.VoiceCandidate("fr-fr-local", "fr-FR", isNetwork = false, quality = 500),
-            OfflineVoiceEngine.VoiceCandidate("hi-in-net", "hi-IN", isNetwork = true, quality = 500),
-            OfflineVoiceEngine.VoiceCandidate("hi-in-offline", "hi-IN", isNetwork = false, quality = 400),
-            OfflineVoiceEngine.VoiceCandidate("en-in-offline", "en-IN", isNetwork = false, quality = 400),
-            OfflineVoiceEngine.VoiceCandidate("en-gb-offline", "en-GB", isNetwork = false, quality = 450)
+            OfflineVoiceEngine.Companion.VoiceCandidate("es-es-local", "es-ES", isNetwork = false, quality = 500),
+            OfflineVoiceEngine.Companion.VoiceCandidate("fr-fr-local", "fr-FR", isNetwork = false, quality = 500),
+            OfflineVoiceEngine.Companion.VoiceCandidate("hi-in-net", "hi-IN", isNetwork = true, quality = 500),
+            OfflineVoiceEngine.Companion.VoiceCandidate("hi-in-offline", "hi-IN", isNetwork = false, quality = 400),
+            OfflineVoiceEngine.Companion.VoiceCandidate("en-in-offline", "en-IN", isNetwork = false, quality = 400),
+            OfflineVoiceEngine.Companion.VoiceCandidate("en-gb-offline", "en-GB", isNetwork = false, quality = 450)
         )
 
         assertEquals(
@@ -79,8 +79,8 @@ class OmegaPrimeEnginesTest {
         )
 
         val foreignOnly = listOf(
-            OfflineVoiceEngine.VoiceCandidate("es-es-x", "es-ES", isNetwork = false, quality = 500),
-            OfflineVoiceEngine.VoiceCandidate("ja-jp-x", "ja-JP", isNetwork = false, quality = 500)
+            OfflineVoiceEngine.Companion.VoiceCandidate("es-es-x", "es-ES", isNetwork = false, quality = 500),
+            OfflineVoiceEngine.Companion.VoiceCandidate("ja-jp-x", "ja-JP", isNetwork = false, quality = 500)
         )
         assertNull(OfflineVoiceEngine.selectPreferredVoiceName(foreignOnly, "hi-IN"))
 
